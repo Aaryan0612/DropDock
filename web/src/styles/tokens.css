@@ -1,0 +1,332 @@
+/* Derived from docs/design/design-tokens.json */
+:root {
+  --dd-canvas: #F6F7F9;
+  --dd-surface: #FFFFFF;
+  --dd-surface-muted: #EEF1F5;
+  --dd-text: #17202B;
+  --dd-text-muted: #667085;
+  --dd-border: #DCE1E8;
+  --dd-accent: #2563EB;
+  --dd-accent-hover: #1D4ED8;
+  --dd-success: #15803D;
+  --dd-warning: #B45309;
+  --dd-danger: #B42318;
+  --dd-info: #175CD3;
+
+  --dd-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dd-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --dd-radius-sm: 6px;
+  --dd-radius-ctrl: 8px;
+  --dd-radius-card: 12px;
+  --dd-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --dd-transition: 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--dd-canvas);
+  color: var(--dd-text);
+  font-family: var(--dd-font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dd-login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.dd-card {
+  background: var(--dd-surface);
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius-card);
+  box-shadow: var(--dd-shadow-card);
+  padding: 24px;
+}
+
+.dd-login-card {
+  width: 100%;
+  max-width: 400px;
+}
+
+.dd-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.dd-subtitle {
+  margin: 0 0 20px;
+  color: var(--dd-text-muted);
+  font-size: 13px;
+}
+
+.dd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.dd-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dd-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--dd-border);
+  border-radius: var(--dd-radius-ctrl);
+  font: inherit;
+  color: var(--dd-text);
+  background: var(--dd-surface);
+  transition: border-color var(--dd-transition);
+}
+
+.dd-input:focus {
+  outline: 2px solid var(--dd-accent);
+  outline-offset: 1px;
+  border-color: var(--dd-accent);
+}
+
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--dd-radius-ctrl);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dd-transition), border-color var(--dd-transition);
+}
+
+.dd-btn:focus-visible {
+  outline: 2px solid var(--dd-accent);
+  outline-offset: 2px;
+}
+
+.dd-btn-primary {
+  width: 100%;
+  background: var(--dd-accent);
+  color: #FFFFFF;
+}
+
+.dd-btn-primary:hover:not(:disabled) {
+  background: var(--dd-accent-hover);
+}
+
+.dd-btn-secondary {
+  background: var(--dd-surface);
+  border-color: var(--dd-border);
+  color: var(--dd-text);
+}
+
+.dd-btn-secondary:hover:not(:disabled) {
+  background: var(--dd-surface-muted);
+}
+
+.dd-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dd-alert {
+  padding: 10px 12px;
+  border-radius: var(--dd-radius-ctrl);
+  font-size: 13px;
+  margin-bottom: 16px;
+  border: 1px solid var(--dd-border);
+  background: var(--dd-surface-muted);
+}
+
+.dd-alert-danger {
+  border-color: rgba(180, 35, 24, 0.3);
+  background: rgba(180, 35, 24, 0.06);
+  color: var(--dd-danger);
+}
+
+.dd-alert-warn {
+  border-color: rgba(180, 83, 9, 0.3);
+  background: rgba(180, 83, 9, 0.06);
+  color: var(--dd-warning);
+}
+
+.dd-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 216px 1fr;
+}
+
+.dd-sidebar {
+  background: var(--dd-surface);
+  border-right: 1px solid var(--dd-border);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dd-brand {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.dd-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dd-nav-item {
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: var(--dd-radius-ctrl);
+  border: none;
+  background: transparent;
+  color: var(--dd-text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dd-nav-item[aria-current="page"] {
+  background: var(--dd-surface-muted);
+  color: var(--dd-text);
+}
+
+.dd-main {
+  padding: 24px;
+  max-width: 1100px;
+  width: 100%;
+  min-width: 0;
+}
+
+.dd-subtitle-tight {
+  margin-bottom: 0;
+}
+
+.dd-card-title {
+  margin-top: 0;
+  font-size: 16px;
+}
+
+.dd-muted-copy {
+  color: var(--dd-text-muted);
+  margin: 0;
+}
+
+.dd-dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.dd-dd {
+  margin: 4px 0 0;
+}
+
+.dd-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dd-nowrap {
+  white-space: nowrap;
+}
+
+.dd-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--dd-border);
+  background: var(--dd-surface);
+}
+
+.dd-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dd-success);
+}
+
+.dd-mono {
+  font-family: var(--dd-font-mono);
+  font-size: 12px;
+}
+
+.dd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.dd-table th, .dd-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--dd-border);
+}
+
+.dd-table th {
+  color: var(--dd-text-muted);
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .dd-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .dd-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--dd-border);
+    padding: 14px 16px;
+    gap: 12px;
+    justify-content: flex-start;
+  }
+  .dd-brand {
+    margin-bottom: 10px;
+  }
+  .dd-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .dd-main {
+    padding: 16px;
+  }
+}

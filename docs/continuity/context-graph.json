@@ -226,7 +226,7 @@
       "type": "task",
       "title": "Go 1.27.5 & React/TS/Vite foundation, init-auth, sessions & CSRF",
       "path": "specs/0001-dropdock-platform/tasks.md#dd-024",
-      "status": "READY"
+      "status": "DONE"
     },
     {
       "id": "DD-023",
@@ -352,6 +352,20 @@
       "type": "handoff",
       "title": "PLAN-0002 final approval & DD-024 READY handoff",
       "path": "docs/continuity/HANDOFFS/2026-12-16T1455Z__DD-023-FINAL__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD024",
+      "type": "handoff",
+      "title": "DD-024 Go + React/TS/Vite foundation handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1500Z__DD-024__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD024-FIXES",
+      "type": "handoff",
+      "title": "DD-024 review findings resolved & committed handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1530Z__DD-024-FIXES__Antigravity.md",
       "status": "latest"
     }
   ],
@@ -679,6 +693,31 @@
     {
       "from": "CONT-CURRENT",
       "to": "HANDOFF-DD023-FINAL",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "DD-024",
+      "to": "EVID-0001",
+      "type": "verified_by"
+    },
+    {
+      "from": "HANDOFF-DD024",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD024",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "HANDOFF-DD024-FIXES",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD024-FIXES",
       "type": "points_to_latest"
     }
   ]

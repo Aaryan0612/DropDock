@@ -105,6 +105,58 @@ This log starts with user-provided environment observations. It contains no Drop
 - **Verification commands:** `python3` graph JSON/path/edge & Markdown link validation (`PASS`).
 - **What was NOT run:** No application code written, no Go/npm dependencies installed, no build/tests/runtime checks executed (`NOT RUN` — stopped before `DD-024` execution).
 
+## E-012 — DD-024 Go 1.27.5 & React/TS/Vite foundation verification (with failed-run history)
+
+- **Task / Gate:** `DD-024` (Stage B / G2)
+- **Date/time:** `2026-12-16T20:30+05:30` (`2026-12-16T15:00Z`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`, `node v24.22.3`, `npm 11.19.1`
+- **Git baseline:** Initialized local Git repo; baseline commit `efc77b5` (`docs: initial approved DropDock documentation baseline`).
+- **Failed command history (preserved):**
+  1. **Initial `gofmt`/`go vet`/`go test -race`/`go build` run (exit `1`):** Failed with `open /Users/aaryan_kuchekar/Library/Caches/go-build/...: operation not permitted`. **Root cause:** Go's default `GOCACHE` (`~/Library/Caches/go-build`) is outside the terminal sandbox write boundary. **Resolution:** Set `GOCACHE=/tmp/go-build`.
+  2. **Combined `git status && git diff --check && python3 ...` run (exit `2`):** Failed on `git diff --check` with `docs/continuity/CURRENT_STATE.md:3: trailing whitespace.` and `line 53: trailing whitespace.` **Root cause:** Intentional Markdown two-space line breaks (`  `) in `CURRENT_STATE.md` triggered `git diff --check` and short-circuited the `&&` chain before `python3` ran. **Resolution:** Inspected `git diff --check` output directly and ran `python3` graph check separately.
+- **Passing verification commands:**
+  1. `cd web && npm install && npm run build` (exit `0`) — `tsc -b && vite build` (`dist/index.html` 0.41 kB / gzip 0.29 kB; `dist/assets/index-DyQAGLhc.css` 4.30 kB / gzip 1.38 kB; `dist/assets/index-CT_4_TB9.js` 193.49 kB / gzip 60.81 kB).
+  2. `GOCACHE=/tmp/go-build gofmt -l cmd internal web` (exit `0`, clean).
+  3. `GOCACHE=/tmp/go-build go vet ./...` (exit `0`).
+  4. `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -v ./...` (exit `0`) — `PASS` across `internal/activity`, `internal/auth`, `internal/config`, `internal/httpapi` (8 tests).
+  5. `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `GOOS=linux GOARCH=amd64` 10M, exit `0`).
+
+## E-013 — DD-024 independent review: reproducibility, smoke tests & browser visual review
+
+- **Task / Gate:** `DD-024` Review & Verification (Stage B / G2)
+- **Date/time:** `2026-12-16T20:45+05:30` (`2026-12-16T15:15Z`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), isolated temp state dir `/tmp/dropdock-smoke`
+- **Reproducibility (`PASS`):**
+  - `web/package-lock.json` present (`61,387` bytes); `cd web && npm ci && npm run build` exited `0` in `919ms + 249ms`.
+  - `go.mod` pinned to `go 1.27.5` + `go.sum`; `.gitignore` excludes `node_modules/`, `dist/`, `.env`, `*.key`, `*.sqlite`, `*.log`. No credentials or secret files in Git.
+- **Local smoke tests (`PASS`):**
+  1. Interactive PTY `dropdock init-auth --state-dir /tmp/dropdock-smoke`: password prompt did not echo (`ECHO_CHECK: PASS`), `auth.json` created with mode `0600`.
+  2. `prod-https` mode (`127.0.0.1:8788`, no `--dev-http`): `GET /api/v1/health` -> `200` (`"mode":"prod-https"`), unauth `GET /api/v1/activity` -> `HTTP 401`, `POST /api/v1/auth/login` -> `Set-Cookie: dropdock_session=...; Path=/; Expires=...; HttpOnly; Secure; SameSite=Strict`.
+  3. `dev-http` mode (`127.0.0.1:8787`, `--dev-http`): `POST /api/v1/auth/login` -> `HttpOnly; SameSite=Strict` (no `Secure`), auth `GET /api/v1/activity` -> `200` with JSONL events, `POST /api/v1/auth/logout` with `X-CSRF-Token` -> `200`, post-logout `GET /api/v1/activity` -> `HTTP 401`.
+- **Browser visual review (`http://127.0.0.1:8787`, desktop `1280x800` & mobile `390x844`):**
+  - Host-verified origin: `http://127.0.0.1:8787` (`blocked_origins: none`).
+  - Screenshots captured under `/Users/aaryan_kuchekar/.gemini/antigravity/brain/7026ad4d-8ef0-4184-8f2e-fe7fdbc99cb3/browser_sandbox/screenshots/` (`step_2_shot_1.png` login, `step_4_shot_1.png`/`step_4_shot_2.png` keyboard focus, `step_4_shot_3.png` login error, `step_9_shot_1.png` desktop shell, `step_11_shot_1.png` desktop activity, `step_13_shot_1.png` desktop settings, `step_15_shot_1.png` mobile drive, `step_19_shot_1.png` mobile activity overflow, `step_21_shot_1.png` post-logout) and host final screenshot `/Users/aaryan_kuchekar/.gemini/antigravity/brain/e06c8ac4-4a73-4ff3-a30e-059f1cf71ee1/browser_evidence/7026ad4d-8ef0-4184-8f2e-fe7fdbc99cb3/final_step_21.png`.
+  - Visual/responsive and security findings documented in the `DD-024` review report (no application code modified during review).
+
+## E-014 — DD-024 review findings resolved & final verification
+
+- **Task / Gate:** `DD-024` (Stage B / G2, post-review fixes)
+- **Date/time:** `2026-12-16T21:00+05:30` (`2026-12-16T15:30Z`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`, `node v24.22.3`, `npm 11.19.1`
+- **Fixes applied:**
+  1. **HTTPS Origin validation (`internal/httpapi/server.go`):** `validateOriginURL` enforces `https` in `prod-https` mode, checks canonical `AllowedOrigins` (or `r.Host` fallback), rejects malformed/non-HTTPS/HTTP origins in prod, and ignores `X-Forwarded-Host`.
+  2. **Restrictive CSP (`internal/httpapi/server.go` + `web/src/App.tsx` + `web/src/styles/tokens.css`):** Removed all inline `style={{...}}` from `App.tsx`; set `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`.
+  3. **Trailing JSON rejection (`internal/httpapi/server.go`):** `handleLogin` verifies `io.EOF` after decoding the single login JSON object.
+  4. **Best-effort password clearing (`cmd/dropdock/main.go`):** `defer clear(pw1)` / `defer clear(pw2)` in `runInitAuth` with documented Go GC memory-zeroing limitation.
+  5. **UI fixes (`web/src/App.tsx`, `web/src/styles/tokens.css`):** Removed literal Markdown backticks, added `formatUTC` + `.dd-nowrap` for timestamps, added `.dd-table-wrap` (`overflow-x: auto`) + `min-width: 0` on `.dd-main` (zero mobile overflow at `390px`), and set `grid-template-rows: auto 1fr` + compact `.dd-sidebar` on mobile.
+- **Verification results (after final edit):**
+  - `cd web && npm ci && npm run build`: `PASS` (`0` errors, JS `60.84 kB` gzipped, CSS `1.50 kB` gzipped).
+  - `GOCACHE=/tmp/go-build gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 ./...`: `PASS` (all 9 tests including `TestSecurityRegressions_OriginCSPTrailingJSON`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` & `linux/amd64`): `PASS`.
+  - Interactive PTY `init-auth` (`ECHO_CHECK: PASS`, `0600` `auth.json`), `curl` CSP/login/logout/401 smoke tests, and Playwright browser re-verification on `http://127.0.0.1:8787` (0 console/CSP errors, desktop `1280x800` & mobile `390x844`, keyboard focus, sign out): `PASS`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.
