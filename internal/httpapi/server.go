@@ -277,10 +277,12 @@ func (s *Server) isAllowedOrigin(r *http.Request) bool {
 		return s.validateOriginURL(origin, r.Host)
 	}
 	ref := r.Header.Get("Referer")
-	if ref == "" {
-		return true
+	if ref != "" {
+		return s.validateOriginURL(ref, r.Host)
 	}
-	return s.validateOriginURL(ref, r.Host)
+	// In production (HTTPS behind Tailscale Serve), mutating requests without Origin or Referer
+	// are rejected fail-closed. Only explicit DevHTTP mode permits headerless local CLI requests.
+	return s.cfg.DevHTTP
 }
 
 func (s *Server) validateOriginURL(rawURL, reqHost string) bool {

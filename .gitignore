@@ -17,6 +17,7 @@ node_modules/
 dist/
 .vite/
 .tauri/
+*.tsbuildinfo
 
 # macOS / IDE
 .DS_Store

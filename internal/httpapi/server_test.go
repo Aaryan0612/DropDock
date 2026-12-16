@@ -241,4 +241,13 @@ func TestSecurityRegressions_OriginCSPTrailingJSON(t *testing.T) {
 	if trRec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for trailing JSON token, got %d", trRec.Code)
 	}
+
+	// 6. Production rejects mutating requests with neither Origin nor Referer.
+	noHdrReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(validBody))
+	noHdrReq.Host = "127.0.0.1:8787"
+	noHdrRec := httptest.NewRecorder()
+	srv.ServeHTTP(noHdrRec, noHdrReq)
+	if noHdrRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for missing Origin and Referer in prod, got %d", noHdrRec.Code)
+	}
 }

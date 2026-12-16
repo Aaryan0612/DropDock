@@ -157,6 +157,24 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` & `linux/amd64`): `PASS`.
   - Interactive PTY `init-auth` (`ECHO_CHECK: PASS`, `0600` `auth.json`), `curl` CSP/login/logout/401 smoke tests, and Playwright browser re-verification on `http://127.0.0.1:8787` (0 console/CSP errors, desktop `1280x800` & mobile `390x844`, keyboard focus, sign out): `PASS`.
 
+## E-015 — DD-033 security-hardening remediation verification
+
+- **Task / Gate:** `DD-033` (Stage B / G2)
+- **Date/time:** `2026-12-16T21:45+05:30` (`2026-12-16T16:15Z`)
+- **Branch:** `fix/dd-024-security-hardening` (branched from `origin/main` at `1530336`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`, `node v24.22.3`, `npm 11.19.1`
+- **Remediations verified:**
+  1. `internal/auth/auth.go`: `InitAuth` uses `O_WRONLY|O_CREATE|O_EXCL` (`ErrCredentialExists` on existing `auth.json`, `f.Sync()` + dir sync); `ValidateArgon2Params` & `ValidateCredentialRecord` bound Time/Memory/Threads/KeyLen/salt/digest before `argon2.IDKey`; `SessionStore` & `RateLimiter` enforce `DefaultMaxSessions=64` and `DefaultMaxRateLimitKeys=1024` with expired cleanup & oldest eviction.
+  2. `internal/activity/logger.go`: `recoverLastSequence` scans active + rotated `activity.jsonl.1..N` checking `scanner.Err()`; `Log` checks `Write`, `f.Sync()`, and `f.Close()`.
+  3. `cmd/dropdock/main.go`: `ReadHeaderTimeout: 10s`, `ReadTimeout: 30s`, `WriteTimeout: 30s`, `IdleTimeout: 60s`, `MaxHeaderBytes: 1 MiB` with documented `DD-026` streaming `http.ResponseController` policy; added `--allowed-origin`.
+  4. `internal/httpapi/server.go`: `isAllowedOrigin` rejects headerless (`!Origin && !Referer`) mutating requests in `!DevHTTP` production mode.
+  5. `.gitignore` & `web/tsconfig.tsbuildinfo`: Removed `web/tsconfig.tsbuildinfo` from Git and added `*.tsbuildinfo` to `.gitignore`.
+- **Verification commands:**
+  - `cd web && npm ci && npm run build`: `PASS` (`0` errors, JS `60.84 kB` gzipped).
+  - `GOCACHE=/tmp/go-build gofmt -l cmd internal web` & `go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 13 tests across `activity`, `auth`, `config`, `httpapi`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.

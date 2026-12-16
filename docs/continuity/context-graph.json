@@ -362,10 +362,24 @@
       "status": "previous"
     },
     {
+      "id": "DD-033",
+      "type": "task",
+      "title": "Remediate DD-024 GitHub source security-hardening findings",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-033",
+      "status": "DONE"
+    },
+    {
       "id": "HANDOFF-DD024-FIXES",
       "type": "handoff",
       "title": "DD-024 review findings resolved & committed handoff",
       "path": "docs/continuity/HANDOFFS/2026-12-16T1530Z__DD-024-FIXES__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD033",
+      "type": "handoff",
+      "title": "DD-033 security-hardening remediation handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1615Z__DD-033__Antigravity.md",
       "status": "latest"
     }
   ],
@@ -718,6 +732,26 @@
     {
       "from": "CONT-CURRENT",
       "to": "HANDOFF-DD024-FIXES",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-033",
+      "type": "contains"
+    },
+    {
+      "from": "DD-033",
+      "to": "EVID-0001",
+      "type": "verified_by"
+    },
+    {
+      "from": "HANDOFF-DD033",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD033",
       "type": "points_to_latest"
     }
   ]

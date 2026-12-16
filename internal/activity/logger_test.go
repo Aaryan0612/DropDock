@@ -40,4 +40,23 @@ func TestLogger_AppendRecoverAndRotate(t *testing.T) {
 	if len(events) == 0 || events[0].Sequence != 7 || events[0].EventName != "after_restart" {
 		t.Fatalf("unexpected newest event: %+v", events)
 	}
+
+	// Remove active file so only rotated activity.jsonl.1 remains, then verify sequence recovers from rotated file.
+	if err := os.Remove(filepath.Join(dir, "activity.jsonl")); err != nil {
+		t.Fatalf("remove active log: %v", err)
+	}
+	l3, err := NewLogger(dir, 200, 3)
+	if err != nil {
+		t.Fatalf("NewLogger from rotated only: %v", err)
+	}
+	if err := l3.Log("after_rotation_gap", "ok", "detail"); err != nil {
+		t.Fatalf("Log after rotation gap: %v", err)
+	}
+	events3, err := l3.Recent(5)
+	if err != nil {
+		t.Fatalf("Recent after rotation gap: %v", err)
+	}
+	if len(events3) == 0 || events3[0].Sequence <= 5 {
+		t.Fatalf("expected sequence recovered from rotated log (>5), got %+v", events3)
+	}
 }

@@ -26,6 +26,8 @@ type Event struct {
 }
 
 // Logger writes bounded, rotated JSONL activity records into the NVMe state dir.
+// Durability contract: each Log call opens with O_APPEND (0600), writes one JSONL line,
+// calls f.Sync() to flush to NVMe, and checks f.Close() errors.
 type Logger struct {
 	mu           sync.Mutex
 	path         string
@@ -34,7 +36,8 @@ type Logger struct {
 	seq          uint64
 }
 
-// NewLogger creates an activity logger inside stateDir.
+// NewLogger creates an activity logger inside stateDir and recovers the highest monotonic sequence
+// across the active log and any rotated log files.
 func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, error) {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create state dir: %w", err)
@@ -51,29 +54,61 @@ func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, erro
 		maxFileBytes: maxFileBytes,
 		maxFiles:     maxFiles,
 	}
-	l.seq = l.recoverLastSequence()
+	seq, err := l.recoverLastSequence()
+	if err != nil {
+		return nil, fmt.Errorf("recover activity sequence: %w", err)
+	}
+	l.seq = seq
 	return l, nil
 }
 
-func (l *Logger) recoverLastSequence() uint64 {
-	f, err := os.Open(l.path)
+func (l *Logger) recoverLastSequence() (uint64, error) {
+	var maxSeq uint64
+	paths := make([]string, 0, l.maxFiles)
+	paths = append(paths, l.path)
+	for i := 1; i < l.maxFiles; i++ {
+		paths = append(paths, fmt.Sprintf("%s.%d", l.path, i))
+	}
+
+	for _, p := range paths {
+		seq, err := maxSequenceInFile(p)
+		if err != nil {
+			return 0, err
+		}
+		if seq > maxSeq {
+			maxSeq = seq
+		}
+	}
+	return maxSeq, nil
+}
+
+func maxSequenceInFile(path string) (uint64, error) {
+	f, err := os.Open(path)
 	if err != nil {
-		return 0
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, err
 	}
 	defer f.Close()
 
-	var last uint64
+	var maxSeq uint64
 	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		var ev Event
-		if err := json.Unmarshal(scanner.Bytes(), &ev); err == nil && ev.Sequence > last {
-			last = ev.Sequence
+		if err := json.Unmarshal(scanner.Bytes(), &ev); err == nil && ev.Sequence > maxSeq {
+			maxSeq = ev.Sequence
 		}
 	}
-	return last
+	if err := scanner.Err(); err != nil {
+		return 0, fmt.Errorf("scan %s: %w", filepath.Base(path), err)
+	}
+	return maxSeq, nil
 }
 
-// Log appends a single redacted event, rotating if the active file exceeds maxFileBytes.
+// Log appends a single redacted event, rotating if the active file exceeds maxFileBytes,
+// and syncs the record to disk.
 func (l *Logger) Log(eventName, outcome, detail string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -104,10 +139,16 @@ func (l *Logger) Log(eventName, outcome, detail string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 
-	_, err = f.Write(line)
-	return err
+	if _, err := f.Write(line); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func (l *Logger) rotateLocked() error {
@@ -145,6 +186,7 @@ func (l *Logger) Recent(limit int) ([]Event, error) {
 
 	var all []Event
 	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		var ev Event
 		if err := json.Unmarshal(scanner.Bytes(), &ev); err == nil {
@@ -155,7 +197,6 @@ func (l *Logger) Recent(limit int) ([]Event, error) {
 		return nil, err
 	}
 
-	// Reverse so newest is first, capped at limit.
 	n := len(all)
 	if n > limit {
 		all = all[n-limit:]
