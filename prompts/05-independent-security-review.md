@@ -1,0 +1,3 @@
+# Prompt 05 — Independent Security Review
+
+Use `.agents/skills/security-review/SKILL.md`. Review the diff and implementation as a hostile security reviewer. Focus on pairing and device identity, TLS validation, authorization, Tailscale trust boundaries, path traversal, symlinks/TOCTOU, archive/codec parser, decompression limits, staging/atomic commit, Move source deletion, mount identity guard, disk-full/power-loss recovery, Tauri capabilities, command execution, service privilege, secrets/log redaction and update chain. Do not edit code. Report severity, affected file/line, exploit preconditions, impact, reproduction/test and remediation. No release with unresolved Critical/High findings.

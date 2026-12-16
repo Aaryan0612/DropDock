@@ -1,0 +1,3 @@
+# Prompt 06 — Release Readiness
+
+Use `.agents/skills/release-readiness/SKILL.md`. Inspect full diff, spec coverage, acceptance criteria, task statuses, independent review, CI and evidence. Confirm macOS arm64 and Linux x86_64 builds, install/uninstall/rollback, service hardening, mount guard, local/remote route, transfer interruption recovery, Move safety, backup/restore, signed artifacts, SBOM, dependency scan, accessibility, logs and documentation. Prepare checklist and explicitly list missing evidence. Do not publish, deploy, sign or install on a user's host without specific human approval.

@@ -1,0 +1,3 @@
+# Prompt 03 — Performance Benchmarking
+
+Use `.agents/skills/performance-benchmark/SKILL.md`. Do not change codec defaults before running reproducible tests on actual Mac and HP target hardware. Build or inspect safe benchmark harness; do not overwrite user data. Compare raw, LZ4 and Zstd level 1 (then level 3 only if useful), large files, 10k small files and mixed real formats. Measure total wall time, CPU, disk, memory, codec time, transfer time, ratio, route and integrity. Repeat at least five times and record median/p95/environment in `evidence.md`. If test data or hardware is unavailable, mark BLOCKED; do not fabricate results.

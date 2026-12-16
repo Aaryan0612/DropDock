@@ -1,0 +1,55 @@
+flowchart TD
+  TOPO[Device topology and scope] --> SPEC2[Web-first MVP specification]
+  MVP[Web-first MVP roadmap] --> SPEC2
+  ADR9[ADR-009 accepted web-first architecture] --> MVP
+  ADR9 --> ARCH[Architecture]
+  ADR9 -. defers for v0.1 .-> ADR2[ADR-002 Tauri/Rust deferred]
+  ADR9 -. defers for v0.1 .-> ADR5[ADR-005 BLAKE3 deferred]
+  HOST[Self-hosting guidance] --> TOPO
+  AGENT[Agent execution/review contract] --> CONT[Continuity protocol]
+  PROMPT7[IDE first-MVP prompt] --> DD001[DD-001 read-only discovery DONE]
+  PROMPT8[Review-bundle prompt] --> EVID[Evidence log]
+  P[Product brief] --> SPEC2
+  A[Architecture] --> SPEC2
+  SEC[Threat model] --> SPEC2
+  UX[UI/UX design system] --> SPEC2
+  SPEC2 --> PLAN2[PLAN-0002 web-first v0.1 plan APPROVED]
+  CONTRACT_SC[Storage commit & crash-durability contract] --> PLAN2
+  ADR9 --> PLAN2
+  PLAN2 --> TASKS[Canonical task ledger]
+  TASKS --> DD023[DD-023 planning DONE]
+  TASKS --> DD024[DD-024 foundation READY]
+  DD023 --> PLAN2
+  DD023 --> EVID
+  TASKS --> DD001
+  TASKS --> DD032[DD-032 doc reconciliation DONE]
+  TASKS --> BUILD[DD-023–DD-031 proposed implementation path]
+  DD001 --> EVID
+  DD032 --> EVID
+  BUILD --> EVID
+  AGENTS[AGENTS.md invariants] --> CONT
+  CURRENT[CURRENT_STATE.md] --> CONT
+  HANDOFF[Append-only handoffs] --> CONT
+  GRAPH[context-graph.json / Mermaid] --> CONT
+  CONT --> NEXT[Next model reads repository state]
+  CURRENT --> LATEST[2026-12-16 scope-reset handoff]
+
+  PROMPTGUIDE[Prompt and skill usage guide] --> PROMPT7[DD-001 discovery prompt]
+  PROMPTGUIDE --> PROMPT9[Independent reviewer prompt]
+  CURRENT --> LATESTB[2026-12-16 prompt and skills guidance handoff]
+  UX --> UIQ[Visual design and performance quality bar]
+  UIQ --> SPEC2
+  GSD[GSD practical usage guide] --> SESSION[Session and context-preservation checklist]
+  SESSION --> CONT
+  HANDOFF --> HNEW[2026-12-16 context, design and GSD handoff]
+  HNEW --> CURRENT
+  HANDOFF --> H32[2026-12-16 DD-032 handoff]
+  H32 --> CURRENT
+  HANDOFF --> H32V[2026-12-16 DD-032 follow-up verification handoff]
+  H32V --> CURRENT
+  HANDOFF --> H23[2026-12-16 DD-023 planning handoff]
+  H23 --> CURRENT
+  HANDOFF --> H23A[2026-12-16 DD-023 amended plan handoff]
+  H23A --> CURRENT
+  HANDOFF --> H23F[2026-12-16 PLAN-0002 final approval handoff]
+  H23F --> CURRENT

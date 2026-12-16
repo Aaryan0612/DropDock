@@ -1,0 +1,3 @@
+# Prompt 01 — Independent Product/Spec Review
+
+Act as a product requirements reviewer. Do not implement. Review `docs/01-product-brief.md`, architecture, risks and `specs/0001-dropdock-platform/spec.md`. Identify ambiguous or untestable requirements, missing error/offline/recovery states, unrealistic performance promises, missing metadata semantics, accessibility issues and product conflicts. Check all stable FR/NFR/AC IDs and traceability. Return findings with severity, requirement IDs, proposed precise wording and decisions requiring owner approval. Do not invent user research or performance results.

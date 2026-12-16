@@ -1,0 +1,685 @@
+{
+  "schema_version": "1.0",
+  "graph_id": "dropdock-project-context",
+  "updated": "2026-12-16",
+  "source_of_truth_note": "Navigation index only. Open referenced repository artifacts; graph data never overrides them.",
+  "nodes": [
+    {
+      "id": "DOC-PRODUCT",
+      "type": "document",
+      "title": "Product brief",
+      "path": "docs/01-product-brief.md",
+      "status": "baseline"
+    },
+    {
+      "id": "DOC-ARCH",
+      "type": "document",
+      "title": "Architecture",
+      "path": "docs/02-architecture.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "DOC-TECH",
+      "type": "research",
+      "title": "Technology research",
+      "path": "docs/03-technology-research.md",
+      "status": "research-baseline"
+    },
+    {
+      "id": "DOC-PERF",
+      "type": "plan",
+      "title": "Performance plan",
+      "path": "docs/04-performance-plan.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "DOC-SEC",
+      "type": "threat-model",
+      "title": "Security threat model",
+      "path": "docs/05-security-threat-model.md",
+      "status": "review-required"
+    },
+    {
+      "id": "DOC-UX",
+      "type": "design-system",
+      "title": "UI/UX design system",
+      "path": "docs/06-ui-ux-design-system.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "DOC-OPS",
+      "type": "runbook",
+      "title": "Operations runbook",
+      "path": "docs/07-operations-runbook.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "DOC-OBS",
+      "type": "specification",
+      "title": "Command and process observability",
+      "path": "docs/09-command-and-process-observability.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "ADR-001",
+      "type": "decision",
+      "title": "Hybrid Drive Mode and Transfer Mode",
+      "path": "docs/decisions/ADR-001-hybrid-drive-and-transfer.md",
+      "status": "proposed"
+    },
+    {
+      "id": "ADR-002",
+      "type": "decision",
+      "title": "Tauri and Rust",
+      "path": "docs/decisions/ADR-002-tauri-rust-ui.md",
+      "status": "deferred-for-v0.1"
+    },
+    {
+      "id": "ADR-003",
+      "type": "decision",
+      "title": "Adaptive compression",
+      "path": "docs/decisions/ADR-003-adaptive-compression.md",
+      "status": "proposed"
+    },
+    {
+      "id": "ADR-004",
+      "type": "decision",
+      "title": "Transport",
+      "path": "docs/decisions/ADR-004-transport.md",
+      "status": "proposed"
+    },
+    {
+      "id": "ADR-005",
+      "type": "decision",
+      "title": "Integrity and commit",
+      "path": "docs/decisions/ADR-005-integrity-commit.md",
+      "status": "deferred-for-v0.1"
+    },
+    {
+      "id": "ADR-006",
+      "type": "decision",
+      "title": "Observability",
+      "path": "docs/decisions/ADR-006-observability.md",
+      "status": "proposed"
+    },
+    {
+      "id": "SPEC-0001",
+      "type": "specification",
+      "title": "DropDock platform specification",
+      "path": "specs/0001-dropdock-platform/spec.md",
+      "status": "baseline"
+    },
+    {
+      "id": "PLAN-0001",
+      "type": "plan",
+      "title": "DropDock implementation plan",
+      "path": "specs/0001-dropdock-platform/plan.md",
+      "status": "proposed-baseline"
+    },
+    {
+      "id": "TASKS-0001",
+      "type": "task-ledger",
+      "title": "Canonical task ledger",
+      "path": "specs/0001-dropdock-platform/tasks.md",
+      "status": "active-ledger"
+    },
+    {
+      "id": "DD-001",
+      "type": "task",
+      "title": "Read-only repository and environment discovery",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-001",
+      "status": "DONE"
+    },
+    {
+      "id": "DD-032",
+      "type": "task",
+      "title": "Reconcile documentation contradictions from DD-001",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-032",
+      "status": "DONE"
+    },
+    {
+      "id": "EVID-0001",
+      "type": "evidence",
+      "title": "Initial verification evidence",
+      "path": "specs/0001-dropdock-platform/evidence.md",
+      "status": "pack-only"
+    },
+    {
+      "id": "CONT-README",
+      "type": "process",
+      "title": "Cross-model continuity protocol",
+      "path": "docs/continuity/README.md",
+      "status": "active"
+    },
+    {
+      "id": "CONT-CURRENT",
+      "type": "state-snapshot",
+      "title": "Current project state",
+      "path": "docs/continuity/CURRENT_STATE.md",
+      "status": "current"
+    },
+    {
+      "id": "CONT-SKILL",
+      "type": "agent-skill",
+      "title": "Project continuity skill",
+      "path": ".agents/skills/project-continuity/SKILL.md",
+      "status": "available"
+    },
+    {
+      "id": "DOC-TOPO",
+      "type": "product-scope",
+      "title": "Device topology and product boundaries",
+      "path": "docs/10-device-topology-and-scope.md",
+      "status": "confirmed-context"
+    },
+    {
+      "id": "DOC-MVP",
+      "type": "roadmap",
+      "title": "Web-first MVP roadmap",
+      "path": "docs/11-web-first-mvp-and-roadmap.md",
+      "status": "accepted"
+    },
+    {
+      "id": "DOC-HOST",
+      "type": "operations-guidance",
+      "title": "Self-hosting on HP guidance",
+      "path": "docs/12-self-hosting-on-the-hp.md",
+      "status": "guidance"
+    },
+    {
+      "id": "DOC-AGENT",
+      "type": "process",
+      "title": "Agent execution and review contract",
+      "path": "docs/13-agent-execution-and-review-contract.md",
+      "status": "mandatory"
+    },
+    {
+      "id": "ADR-009",
+      "type": "decision",
+      "title": "Web-first HP-hosted MVP",
+      "path": "docs/decisions/ADR-009-web-first-hp-hosted-mvp.md",
+      "status": "ACCEPTED"
+    },
+    {
+      "id": "SPEC-0002",
+      "type": "specification",
+      "title": "Web-first storage MVP",
+      "path": "specs/0002-web-first-mvp/spec.md",
+      "status": "accepted"
+    },
+    {
+      "id": "PLAN-0002",
+      "type": "plan",
+      "title": "Web-first v0.1 implementation plan",
+      "path": "specs/0002-web-first-mvp/plan.md",
+      "status": "approved"
+    },
+    {
+      "id": "CONTRACT-STORAGE-COMMIT",
+      "type": "contract",
+      "title": "Storage commit and crash-durability contract",
+      "path": "specs/0001-dropdock-platform/contracts/storage-commit.md",
+      "status": "approved"
+    },
+    {
+      "id": "DD-024",
+      "type": "task",
+      "title": "Go 1.27.5 & React/TS/Vite foundation, init-auth, sessions & CSRF",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-024",
+      "status": "READY"
+    },
+    {
+      "id": "DD-023",
+      "type": "task",
+      "title": "Implementation planning for accepted web-first v0.1",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-023",
+      "status": "DONE"
+    },
+    {
+      "id": "PROMPT-07",
+      "type": "agent-prompt",
+      "title": "First MVP IDE execution prompt",
+      "path": "prompts/07-first-mvp-ide-execution.md",
+      "status": "available"
+    },
+    {
+      "id": "PROMPT-08",
+      "type": "agent-prompt",
+      "title": "Prepare review bundle prompt",
+      "path": "prompts/08-prepare-review-bundle.md",
+      "status": "available"
+    },
+    {
+      "id": "CONT-HANDOFF-20261216",
+      "type": "handoff",
+      "title": "Scope reset and web-first MVP docs",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1055Z__SCOPE-RESET__ChatGPT.md",
+      "status": "previous"
+    },
+    {
+      "id": "CONT-HANDOFF",
+      "type": "handoff",
+      "title": "Initial pack baseline handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-06T1430Z__PACK-BASELINE__ChatGPT.md",
+      "status": "historical"
+    },
+    {
+      "id": "PROMPT-09",
+      "type": "agent-prompt",
+      "title": "Independent reviewer prompt",
+      "path": "prompts/09-independent-reviewer.md",
+      "status": "available"
+    },
+    {
+      "id": "DOC-PROMPTS-SKILLS",
+      "type": "agent-guidance",
+      "title": "Agent prompt and skill usage guide",
+      "path": "docs/14-agent-prompt-and-skill-usage.md",
+      "status": "active-guidance"
+    },
+    {
+      "id": "CONT-HANDOFF-20261216B",
+      "type": "handoff",
+      "title": "Prompt and skill guidance correction",
+      "path": "docs/continuity/HANDOFFS/2026-12-16__PROMPT-SKILLS-GUIDANCE__ChatGPT.md",
+      "status": "previous"
+    },
+    {
+      "id": "DOC-UI-QUALITY",
+      "type": "standard",
+      "title": "Visual design and performance quality bar",
+      "path": "docs/15-visual-design-and-performance-quality-bar.md",
+      "status": "required-guidance"
+    },
+    {
+      "id": "DOC-GSD-USAGE",
+      "type": "guide",
+      "title": "GSD practical usage",
+      "path": "docs/16-gsd-practical-usage.md",
+      "status": "active-guidance"
+    },
+    {
+      "id": "DOC-SESSION-CHECKLIST",
+      "type": "process",
+      "title": "Session and context-preservation checklist",
+      "path": "docs/continuity/SESSION-CHECKLIST.md",
+      "status": "active"
+    },
+    {
+      "id": "HANDOFF-CONTEXT-DESIGN-GSD",
+      "type": "handoff",
+      "title": "Context, design and GSD onboarding handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16__CONTEXT-DESIGN-GSD__ChatGPT.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD001",
+      "type": "handoff",
+      "title": "DD-001 discovery and amended ADR-009 handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1420Z__DD-001__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD032",
+      "type": "handoff",
+      "title": "DD-032 documentation reconciliation and ADR-009 acceptance handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1425Z__DD-032__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD032-VERIFY",
+      "type": "handoff",
+      "title": "DD-032 follow-up verification handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1435Z__DD-032-VERIFY__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD023",
+      "type": "handoff",
+      "title": "DD-023 implementation planning handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1442Z__DD-023__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD023-AMEND",
+      "type": "handoff",
+      "title": "DD-023 amended plan handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1450Z__DD-023-AMEND__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD023-FINAL",
+      "type": "handoff",
+      "title": "PLAN-0002 final approval & DD-024 READY handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1455Z__DD-023-FINAL__Antigravity.md",
+      "status": "latest"
+    }
+  ],
+  "edges": [
+    {
+      "from": "DOC-PRODUCT",
+      "to": "SPEC-0001",
+      "type": "defines"
+    },
+    {
+      "from": "DOC-ARCH",
+      "to": "SPEC-0001",
+      "type": "constrains"
+    },
+    {
+      "from": "DOC-TECH",
+      "to": "DOC-ARCH",
+      "type": "informs"
+    },
+    {
+      "from": "DOC-PERF",
+      "to": "ADR-003",
+      "type": "informs"
+    },
+    {
+      "from": "DOC-SEC",
+      "to": "ADR-005",
+      "type": "constrains"
+    },
+    {
+      "from": "DOC-UX",
+      "to": "SPEC-0001",
+      "type": "constrains"
+    },
+    {
+      "from": "DOC-OPS",
+      "to": "PLAN-0001",
+      "type": "operationalizes"
+    },
+    {
+      "from": "DOC-OBS",
+      "to": "ADR-006",
+      "type": "informs"
+    },
+    {
+      "from": "ADR-001",
+      "to": "DOC-ARCH",
+      "type": "records"
+    },
+    {
+      "from": "ADR-002",
+      "to": "DOC-ARCH",
+      "type": "records"
+    },
+    {
+      "from": "ADR-003",
+      "to": "DOC-PERF",
+      "type": "records"
+    },
+    {
+      "from": "ADR-004",
+      "to": "DOC-ARCH",
+      "type": "records"
+    },
+    {
+      "from": "ADR-005",
+      "to": "DOC-SEC",
+      "type": "records"
+    },
+    {
+      "from": "ADR-006",
+      "to": "DOC-OBS",
+      "type": "records"
+    },
+    {
+      "from": "SPEC-0001",
+      "to": "PLAN-0001",
+      "type": "planned_by"
+    },
+    {
+      "from": "PLAN-0001",
+      "to": "TASKS-0001",
+      "type": "decomposed_into"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-001",
+      "type": "contains"
+    },
+    {
+      "from": "DD-001",
+      "to": "EVID-0001",
+      "type": "verified_by"
+    },
+    {
+      "from": "CONT-README",
+      "to": "CONT-CURRENT",
+      "type": "governs"
+    },
+    {
+      "from": "CONT-README",
+      "to": "CONT-HANDOFF",
+      "type": "governs"
+    },
+    {
+      "from": "CONT-README",
+      "to": "CONT-SKILL",
+      "type": "implemented_by"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "TASKS-0001",
+      "type": "summarizes_not_replaces"
+    },
+    {
+      "from": "CONT-HANDOFF",
+      "to": "DD-001",
+      "type": "resumes_at"
+    },
+    {
+      "from": "DOC-TOPO",
+      "to": "SPEC-0002",
+      "type": "constrains"
+    },
+    {
+      "from": "DOC-MVP",
+      "to": "SPEC-0002",
+      "type": "defines"
+    },
+    {
+      "from": "ADR-009",
+      "to": "DOC-MVP",
+      "type": "records"
+    },
+    {
+      "from": "ADR-009",
+      "to": "DOC-ARCH",
+      "type": "proposes_revision"
+    },
+    {
+      "from": "SPEC-0002",
+      "to": "TASKS-0001",
+      "type": "implemented_by"
+    },
+    {
+      "from": "DOC-HOST",
+      "to": "DOC-TOPO",
+      "type": "separates_concerns"
+    },
+    {
+      "from": "DOC-AGENT",
+      "to": "CONT-README",
+      "type": "clarifies_roles"
+    },
+    {
+      "from": "PROMPT-07",
+      "to": "DD-001",
+      "type": "executes"
+    },
+    {
+      "from": "PROMPT-08",
+      "to": "EVID-0001",
+      "type": "produces_review_evidence"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "CONT-HANDOFF-20261216",
+      "type": "points_to_latest"
+    },
+    {
+      "from": "CONT-HANDOFF-20261216",
+      "to": "DD-001",
+      "type": "resumes_at"
+    },
+    {
+      "from": "PROMPT-09",
+      "to": "DOC-AGENT",
+      "type": "implements-review-role"
+    },
+    {
+      "from": "DOC-PROMPTS-SKILLS",
+      "to": "PROMPT-07",
+      "type": "guides"
+    },
+    {
+      "from": "DOC-PROMPTS-SKILLS",
+      "to": "PROMPT-09",
+      "type": "guides"
+    },
+    {
+      "from": "CONT-README",
+      "to": "CONT-HANDOFF-20261216B",
+      "type": "governs"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "CONT-HANDOFF-20261216B",
+      "type": "points_to_latest"
+    },
+    {
+      "from": "DOC-UI-QUALITY",
+      "to": "DOC-UX",
+      "type": "extends"
+    },
+    {
+      "from": "DOC-UI-QUALITY",
+      "to": "SPEC-0002",
+      "type": "constrains"
+    },
+    {
+      "from": "DOC-GSD-USAGE",
+      "to": "DOC-SESSION-CHECKLIST",
+      "type": "explains"
+    },
+    {
+      "from": "DOC-SESSION-CHECKLIST",
+      "to": "CONT-README",
+      "type": "operationalizes"
+    },
+    {
+      "from": "HANDOFF-CONTEXT-DESIGN-GSD",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "ADR-009",
+      "to": "ADR-002",
+      "type": "defers_for_v01"
+    },
+    {
+      "from": "ADR-009",
+      "to": "ADR-005",
+      "type": "defers_for_v01"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-032",
+      "type": "contains"
+    },
+    {
+      "from": "DD-032",
+      "to": "EVID-0001",
+      "type": "verified_by"
+    },
+    {
+      "from": "HANDOFF-DD032",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD032",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "HANDOFF-DD032-VERIFY",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD032-VERIFY",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "SPEC-0002",
+      "to": "PLAN-0002",
+      "type": "planned_by"
+    },
+    {
+      "from": "ADR-009",
+      "to": "PLAN-0002",
+      "type": "governs"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-023",
+      "type": "contains"
+    },
+    {
+      "from": "DD-023",
+      "to": "PLAN-0002",
+      "type": "produces"
+    },
+    {
+      "from": "DD-023",
+      "to": "EVID-0001",
+      "type": "verified_by"
+    },
+    {
+      "from": "HANDOFF-DD023",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD023",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "HANDOFF-DD023-AMEND",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD023-AMEND",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "CONTRACT-STORAGE-COMMIT",
+      "to": "PLAN-0002",
+      "type": "constrains"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-024",
+      "type": "contains"
+    },
+    {
+      "from": "HANDOFF-DD023-FINAL",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD023-FINAL",
+      "type": "points_to_latest"
+    }
+  ]
+}

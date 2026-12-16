@@ -1,0 +1,3 @@
+# Prompt 02 — Independent Architecture and Contract Review
+
+Do not implement. Inspect ADRs, `docs/02-architecture.md`, technology research, performance plan, security model and contracts. Verify current official docs for selected platform/library capabilities and compatibility. Challenge whether SMB Drive Mode, custom Transfer Mode, Tailscale route selection, TLS/app auth, Zstd/LZ4/raw policy, BLAKE3, bounded streaming, SQLite durability, atomic commit and File Provider deferral are correctly separated. Identify hidden assumptions, platform incompatibilities, unsupported claims and simpler alternatives. Output proposed ADR changes and G2 blockers. Do not change architecture without human acceptance.

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "name": "DropDock Design Tokens",
+  "version": "1.0.0",
+  "color": {
+    "light": {
+      "canvas": "#F6F7F9",
+      "surface": "#FFFFFF",
+      "surfaceMuted": "#EEF1F5",
+      "text": "#17202B",
+      "textMuted": "#667085",
+      "border": "#DCE1E8",
+      "accent": "#2563EB",
+      "success": "#15803D",
+      "warning": "#B45309",
+      "danger": "#B42318",
+      "info": "#175CD3"
+    },
+    "dark": {
+      "canvas": "#11151B",
+      "surface": "#191F28",
+      "surfaceMuted": "#222A35",
+      "text": "#F2F4F7",
+      "textMuted": "#A6B0BE",
+      "border": "#303A48",
+      "accent": "#7AA7FF",
+      "success": "#4ADE80",
+      "warning": "#FBBF24",
+      "danger": "#F97066",
+      "info": "#84ADFF"
+    }
+  },
+  "spacing": {
+    "0": 0,
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48
+  },
+  "radius": {
+    "small": 6,
+    "control": 8,
+    "card": 12,
+    "panel": 16,
+    "window": 20,
+    "pill": 999
+  },
+  "typography": {
+    "fontFamily": "system-ui",
+    "monoFamily": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    "scale": {
+      "caption": 12,
+      "bodySmall": 13,
+      "body": 14,
+      "bodyLarge": 16,
+      "titleSmall": 18,
+      "title": 22,
+      "display": 28
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "lineHeight": {
+      "tight": 1.2,
+      "normal": 1.45,
+      "relaxed": 1.6
+    }
+  },
+  "motion": {
+    "fastMs": 120,
+    "standardMs": 180,
+    "panelMs": 220,
+    "reducedMotion": "disable non-essential motion"
+  },
+  "layout": {
+    "sidebarWidth": 216,
+    "pagePadding": 24,
+    "contentMaxWidth": 1100,
+    "minWindowWidth": 900,
+    "minWindowHeight": 620
+  },
+  "elevation": {
+    "card": "0 1px 2px rgba(16,24,40,0.06)",
+    "overlay": "0 12px 36px rgba(0,0,0,0.18)"
+  }
+}
