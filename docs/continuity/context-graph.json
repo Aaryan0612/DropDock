@@ -366,7 +366,14 @@
       "type": "task",
       "title": "Remediate DD-024 GitHub source security-hardening findings",
       "path": "specs/0001-dropdock-platform/tasks.md#dd-033",
-      "status": "IN_REVIEW"
+      "status": "DONE"
+    },
+    {
+      "id": "DD-025",
+      "type": "task",
+      "title": "Mount-identity guard, os.Root path safety & crash-durable commit",
+      "path": "specs/0001-dropdock-platform/tasks.md#dd-025",
+      "status": "READY"
     },
     {
       "id": "HANDOFF-DD024-FIXES",
@@ -765,6 +772,11 @@
     {
       "from": "TASKS-0001",
       "to": "DD-033",
+      "type": "contains"
+    },
+    {
+      "from": "TASKS-0001",
+      "to": "DD-025",
       "type": "contains"
     },
     {

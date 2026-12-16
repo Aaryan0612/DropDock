@@ -1,9 +1,9 @@
 # DropDock — current state
 
-**Snapshot version:** 17
+**Snapshot version:** 18
 **Updated:** 2026-12-16
 **Project pack:** v1.2.2 visual quality, GSD quickstart and context-preservation checklist
-**Implementation status:** `DD-001`, `DD-032`, `DD-023`, `DD-024` are `DONE`. `DD-033` is `IN_REVIEW` on branch `fix/dd-024-security-hardening` after final v3 corrections (`E-019`). Do not merge, push, or start `DD-025` until independent review passes.
+**Implementation status:** `DD-001`, `DD-032`, `DD-023`, `DD-024`, and `DD-033` (approved at `8b7b0cb` on `fix/dd-024-security-hardening`) are `DONE`. `DD-025` is `READY`.
 
 > This is the fast resume index, not the source of truth. A new agent must inspect actual source, tests, task ledger, evidence and worktree.
 
@@ -50,9 +50,9 @@ DropDock is not a unified workstation, remote desktop, KVM, shared mouse/keyboar
 
 ## Current task and next action
 
-**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE`).
-**In Review:** `DD-033` (`IN_REVIEW` on `fix/dd-024-security-hardening`; `evidence.md` E-019).
-**Next action:** Independent review of the final v3 `DD-033` remediation commit on `fix/dd-024-security-hardening` before marking `DD-033` `DONE`, merging, or starting `DD-025`.
+**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE`), `DD-033` (`DONE` at `8b7b0cb`; `evidence.md` E-020).
+**Next READY task:** `DD-025` — Implement mount-identity guard, `os.Root` path safety, and crash-durable no-overwrite commit (`specs/0001-dropdock-platform/contracts/storage-commit.md`).
+**Note:** Non-blocking follow-up logged for `internal/activity/logger.go` (`f.Close()` error path after `f.Sync()` skipping dir-sync on newly created log).
 
 ## Approval boundaries
 

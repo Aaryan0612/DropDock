@@ -240,6 +240,14 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 25 tests across `activity` 7, `auth` 10, `config` 3, `httpapi` 5).
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
 
+## E-020 — DD-033 approved & closed; DD-025 marked READY
+
+- **Task / Gate:** `DD-033` (`DONE`, Stage B / G2) → `DD-025` (`READY`, Stage B / G3)
+- **Date/time:** `2026-12-16T23:42+05:30` (`2026-12-16T18:12Z`)
+- **Approved commit:** `8b7b0cb` on branch `fix/dd-024-security-hardening`
+- **Reviewer:** ChatGPT independent code review (`APPROVED`).
+- **Non-blocking follow-up recorded:** In `internal/activity/logger.go` (`Log()`), if `f.Close()` returns an error after a successful `f.Sync()` on a newly created active log, `syncDirFn` is skipped for that call; track as a minor follow-up without blocking `DD-025`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.
