@@ -34,17 +34,20 @@ type Event struct {
 //   - Each Log call opens with O_APPEND (0600), writes one JSONL line, calls f.Sync(), and checks f.Close().
 //   - Startup repairs any incomplete trailing fragment in the active log before allowing appends.
 type Logger struct {
-	mu           sync.Mutex
-	stateDir     string
-	path         string
-	maxFileBytes int64
-	maxFiles     int
-	seq          uint64
-	unhealthy    bool
-	unhealthyErr error
+	mu             sync.Mutex
+	stateDir       string
+	path           string
+	maxFileBytes   int64
+	maxFiles       int
+	seq            uint64
+	unhealthy      bool
+	unhealthyErr   error
+	pendingDirSync bool
 
 	// Test hooks for deterministic failure injection (default to real OS operations).
 	writeFn    func(f *os.File, p []byte) (int, error)
+	syncFileFn func(f *os.File) error
+	syncDirFn  func(dir string) error
 	rollbackFn func(path string, size int64) error
 }
 
@@ -71,6 +74,8 @@ func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, erro
 		maxFileBytes: maxFileBytes,
 		maxFiles:     maxFiles,
 		writeFn:      func(f *os.File, b []byte) (int, error) { return f.Write(b) },
+		syncFileFn:   func(f *os.File) error { return f.Sync() },
+		syncDirFn:    syncDir,
 		rollbackFn:   truncateAndSync,
 	}
 	if err := l.repairActiveLog(); err != nil {
@@ -313,32 +318,43 @@ func (l *Logger) Log(eventName, outcome, detail string) error {
 		if writeErr == nil {
 			writeErr = io.ErrShortWrite
 		}
-		closeErr := f.Close()
-		if closeErr != nil {
-			writeErr = errors.Join(writeErr, closeErr)
-		}
-		if rbErr := l.rollbackFn(l.path, preSize); rbErr != nil {
-			l.unhealthy = true
-			l.unhealthyErr = errors.Join(writeErr, fmt.Errorf("rollback failed: %w", rbErr))
-			return l.unhealthyErr
-		}
-		l.seq--
-		return writeErr
+		return l.handleUncertainWrite(f, writeErr, preSize, createdNew)
 	}
 
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
+	if syncErr := l.syncFileFn(f); syncErr != nil {
+		return l.handleUncertainWrite(f, syncErr, preSize, createdNew)
 	}
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if createdNew {
-		if err := syncDir(l.stateDir); err != nil {
+	if createdNew || l.pendingDirSync {
+		if err := l.syncDirFn(l.stateDir); err != nil {
+			l.pendingDirSync = true
 			return fmt.Errorf("sync activity state dir: %w", err)
 		}
+		l.pendingDirSync = false
 	}
 	return nil
+}
+
+func (l *Logger) handleUncertainWrite(f *os.File, cause error, preSize int64, createdNew bool) error {
+	if closeErr := f.Close(); closeErr != nil {
+		cause = errors.Join(cause, closeErr)
+	}
+	if rbErr := l.rollbackFn(l.path, preSize); rbErr != nil {
+		l.unhealthy = true
+		l.unhealthyErr = errors.Join(cause, fmt.Errorf("rollback failed: %w", rbErr))
+		return l.unhealthyErr
+	}
+	l.seq--
+	if createdNew || l.pendingDirSync {
+		if dirErr := l.syncDirFn(l.stateDir); dirErr != nil {
+			l.pendingDirSync = true
+			return errors.Join(cause, fmt.Errorf("sync activity state dir after rollback: %w", dirErr))
+		}
+		l.pendingDirSync = false
+	}
+	return cause
 }
 
 func (l *Logger) rotateLocked() error {
@@ -354,7 +370,7 @@ func (l *Logger) rotateLocked() error {
 				continue
 			}
 			if mutated {
-				if syncErr := syncDir(l.stateDir); syncErr != nil {
+				if syncErr := l.syncDirFn(l.stateDir); syncErr != nil {
 					return errors.Join(err, fmt.Errorf("sync activity dir after partial rotation: %w", syncErr))
 				}
 			}
@@ -362,7 +378,7 @@ func (l *Logger) rotateLocked() error {
 		}
 		if err := os.Rename(src, dst); err != nil {
 			if mutated {
-				if syncErr := syncDir(l.stateDir); syncErr != nil {
+				if syncErr := l.syncDirFn(l.stateDir); syncErr != nil {
 					return errors.Join(err, fmt.Errorf("sync activity dir after partial rotation: %w", syncErr))
 				}
 			}
@@ -371,7 +387,7 @@ func (l *Logger) rotateLocked() error {
 		mutated = true
 	}
 	if mutated {
-		if err := syncDir(l.stateDir); err != nil {
+		if err := l.syncDirFn(l.stateDir); err != nil {
 			return fmt.Errorf("sync activity dir after rotation: %w", err)
 		}
 	}

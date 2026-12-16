@@ -241,3 +241,118 @@ func TestLogger_PartialWriteFailedRollbackMarksUnhealthy(t *testing.T) {
 		t.Fatal("expected unhealthy logger to reject subsequent Log()")
 	}
 }
+
+func TestLogger_SyncFailureRollbackAndRecovery(t *testing.T) {
+	dir := t.TempDir()
+	l, err := NewLogger(dir, 4096, 3)
+	if err != nil {
+		t.Fatalf("NewLogger: %v", err)
+	}
+	if err := l.Log("valid_before", "ok", "first"); err != nil {
+		t.Fatalf("Log 1: %v", err)
+	}
+	preInfo, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
+
+	// Inject f.Sync() failure: must roll back and decrement seq.
+	syncErr := errors.New("simulated fsync EIO")
+	l.syncFileFn = func(_ *os.File) error { return syncErr }
+	if err := l.Log("sync_fail", "err", "boom"); !errors.Is(err, syncErr) {
+		t.Fatalf("expected syncErr, got: %v", err)
+	}
+	postInfo, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil {
+		t.Fatalf("Stat post sync-fail rollback: %v", err)
+	}
+	if postInfo.Size() != preInfo.Size() {
+		t.Fatalf("expected rollback to size %d, got %d", preInfo.Size(), postInfo.Size())
+	}
+
+	// Restore syncFileFn and verify recovery with monotonic seq=2.
+	l.syncFileFn = func(f *os.File) error { return f.Sync() }
+	if err := l.Log("valid_after_sync_fail", "ok", "second"); err != nil {
+		t.Fatalf("Log after sync recovery: %v", err)
+	}
+	events, err := l.Recent(10)
+	if err != nil {
+		t.Fatalf("Recent: %v", err)
+	}
+	if len(events) != 2 || events[0].Sequence != 2 || events[0].EventName != "valid_after_sync_fail" {
+		t.Fatalf("unexpected events after sync-fail recovery: %+v", events)
+	}
+
+	// Now inject both sync failure and rollback failure: logger must become unhealthy.
+	rbErr := errors.New("simulated rollback failure")
+	l.syncFileFn = func(_ *os.File) error { return syncErr }
+	l.rollbackFn = func(_ string, _ int64) error { return rbErr }
+	err = l.Log("sync_and_rb_fail", "err", "boom")
+	if !errors.Is(err, syncErr) || !errors.Is(err, rbErr) {
+		t.Fatalf("expected joined sync+rollback error, got: %v", err)
+	}
+	l.syncFileFn = func(f *os.File) error { return f.Sync() }
+	l.rollbackFn = truncateAndSync
+	if err := l.Log("blocked_after_unhealthy", "ok", "no"); err == nil {
+		t.Fatal("expected unhealthy logger to reject subsequent writes")
+	}
+}
+
+func TestLogger_FirstWriteRollbackSyncsDir(t *testing.T) {
+	dir := t.TempDir()
+	l, err := NewLogger(dir, 4096, 3)
+	if err != nil {
+		t.Fatalf("NewLogger: %v", err)
+	}
+
+	var dirSyncCalls int
+	failNextDirSync := true
+	dirSyncErr := errors.New("simulated dir fsync failure")
+	l.syncDirFn = func(d string) error {
+		dirSyncCalls++
+		if failNextDirSync {
+			failNextDirSync = false
+			return dirSyncErr
+		}
+		return syncDir(d)
+	}
+
+	// First write creates active file, then partial write triggers rollback + dir sync (which fails once -> pendingDirSync=true).
+	l.writeFn = func(f *os.File, p []byte) (int, error) {
+		n, _ := f.Write(p[:8])
+		return n, io.ErrShortWrite
+	}
+	err = l.Log("first_partial", "err", "boom")
+	if !errors.Is(err, io.ErrShortWrite) || !errors.Is(err, dirSyncErr) {
+		t.Fatalf("expected joined short-write and dirSyncErr, got: %v", err)
+	}
+	if dirSyncCalls != 1 {
+		t.Fatalf("expected 1 dir sync attempt on newly-created rollback, got %d", dirSyncCalls)
+	}
+	info, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil || info.Size() != 0 {
+		t.Fatalf("expected rolled-back empty active log, got err=%v size=%v", err, info)
+	}
+
+	// Subsequent successful write must still sync the directory because pendingDirSync was retained.
+	l.writeFn = func(f *os.File, b []byte) (int, error) { return f.Write(b) }
+	if err := l.Log("first_valid_after_rollback", "ok", "clean"); err != nil {
+		t.Fatalf("subsequent Log: %v", err)
+	}
+	if dirSyncCalls != 2 {
+		t.Fatalf("expected second dir sync on subsequent write, got %d", dirSyncCalls)
+	}
+
+	// Restart and verify the event log remains readable with Sequence == 1.
+	l2, err := NewLogger(dir, 4096, 3)
+	if err != nil {
+		t.Fatalf("restart NewLogger: %v", err)
+	}
+	events, err := l2.Recent(5)
+	if err != nil {
+		t.Fatalf("Recent after restart: %v", err)
+	}
+	if len(events) != 1 || events[0].Sequence != 1 || events[0].EventName != "first_valid_after_rollback" {
+		t.Fatalf("unexpected events after restart: %+v", events)
+	}
+}

@@ -225,6 +225,21 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 23 tests across `activity` 5, `auth` 10, `config` 3, `httpapi` 5).
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
 
+## E-019 — DD-033 final v3 review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T23:37+05:30` (`2026-12-16T18:07Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `956f92b`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **Fixes verified:**
+  1. **P1 (`internal/activity/logger.go`):** `f.Sync()` failure now routes through `handleUncertainWrite`: closes `f`, rolls back via `rollbackFn` (`truncateAndSync`), decrements `seq` only after confirmed rollback, or marks `unhealthy=true` (preserving joined sync + rollback errors) and rejects subsequent writes. Added `TestLogger_SyncFailureRollbackAndRecovery`.
+  2. **P2 (`internal/activity/logger.go`):** Added `pendingDirSync` state. When rollback succeeds on a newly created active log (initial creation or post-rotation), `syncDirFn(l.stateDir)` runs; any dir-sync failure sets `pendingDirSync=true` and propagates the error so the next successful `Log()` retries `syncDirFn`. Added `TestLogger_FirstWriteRollbackSyncsDir`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 25 tests across `activity` 7, `auth` 10, `config` 3, `httpapi` 5).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.
