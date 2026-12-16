@@ -44,7 +44,7 @@ A task is not DONE on code generation alone. It must reference spec requirement 
 | DD-030 | Backup/restore and HP recovery drill | F / G7 | DD-028 | DRAFT | Independent backup target, restore sample files/folder, recovery runbook |
 | DD-031 | Benchmark small-file batching and adaptive compression | G | DD-027, DD-029 | DRAFT | Repeatable raw/Zstd/LZ4 tests on real Mac/HP (Ryzen 3 3250U); retain only demonstrated net benefit |
 | DD-032 | Reconcile documentation contradictions from DD-001 | A / G1 | DD-001 | DONE | Aligned SHA-256 vs BLAKE3 scope, Runbook §4 vs §9, Threat Model §9 numbering, and ADR-002 vs ADR-009 status (`evidence.md` E-008) |
-| DD-033 | Remediate DD-024 GitHub source security-hardening findings | B / G2 | DD-024 | DONE | Atomic temp+`os.Link`+dir-sync `init-auth`, strict Argon2/salt/digest bounds, atomic `ReserveAttempt` + global limit + Argon2 concurrency cap, `ErrTooManySessions` capacity error, activity dir-sync & partial-record recovery, canonical HTTPS `AllowedOrigins`, `64 KiB` `MaxHeaderBytes` (`evidence.md` E-015, E-016) |
+| DD-033 | Remediate DD-024 GitHub source security-hardening findings | B / G2 | DD-024 | IN_REVIEW | Active-log tail repair before append, rotation dir-sync & `maxFiles>=2`, login reservation ordering (`globalMaxAttempts`), strict `ParseCanonicalOrigin` (`evidence.md` E-015..E-017) |
 
 
 ## Requirement-to-task traceability map

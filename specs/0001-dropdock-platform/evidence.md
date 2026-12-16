@@ -192,6 +192,23 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 ./...`: `PASS` (all 17 tests across `activity`, `auth`, `config`, `httpapi`).
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
 
+## E-017 — DD-033 final P1/P2 independent-review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T22:50+05:30` (`2026-12-16T17:20Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `73a562c`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **P1/P2 corrections verified:**
+  1. **P1 (`internal/activity/logger.go`):** Added `repairActiveLog()` during `NewLogger` startup to truncate invalid incomplete trailing fragments to the last valid newline (or finish valid unterminated records with `\n`) and `Sync()` before allowing appends. Added `TestLogger_RepairIncompleteTailAndMonotonicRestart`.
+  2. **P1 (`internal/httpapi/server.go`, `internal/auth/auth.go`):** Reordered `handleLogin` so payload decode/EOF validation, `LoadCredential`, and `authSem` acquisition happen *before* `ReserveAttempt` (malformed `400` and busy `503` no longer consume attempts, and `defer` releases `authSem` on every exit path). Renamed `globalMaxFails` -> `globalMaxAttempts`. Added `TestLoginReservationOrdering_MalformedAndSemaphoreBusy`.
+  3. **P2 (`internal/activity/logger.go`):** `rotateLocked()` tracks partial mutations, propagates unexpected `os.Stat` errors, and calls `syncDir` preserving both rename and sync errors via `errors.Join`. Rejected `maxFiles < 2` in `NewLogger` (`0` defaults to `5`). Added `TestLogger_MaxFilesValidationAndBoundedRotation`.
+  4. **P2 (`internal/config/config.go`, `internal/httpapi/server.go`):** Added `ParseCanonicalOrigin` rejecting userinfo, opaque URLs, paths (on `Origin`), queries, fragments, and trailing slashes. Added positive/negative tests in `config_test.go` and `server_test.go`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 20 tests across `activity`, `auth`, `config`, `httpapi`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.

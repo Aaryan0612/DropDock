@@ -21,7 +21,7 @@ const (
 	DefaultSessionTTL          = 12 * time.Hour
 	DefaultMaxSessions         = 64
 	DefaultMaxRateLimitKeys    = 1024
-	DefaultGlobalMaxFails      = 15
+	DefaultGlobalMaxAttempts   = 15
 	DefaultMaxConcurrentArgon2 = 2
 	SessionCookieName          = "dropdock_session"
 	CredentialSchemeV1         = "argon2id-v1"
@@ -360,29 +360,29 @@ func (s *SessionStore) Count() int {
 
 // RateLimiter implements an atomic sliding-window login limiter with both per-key and global caps.
 type RateLimiter struct {
-	mu             sync.Mutex
-	window         time.Duration
-	maxFails       int
-	globalMaxFails int
-	maxKeys        int
-	attempts       map[string][]time.Time
-	globalAttempts []time.Time
+	mu                sync.Mutex
+	window            time.Duration
+	maxAttempts       int
+	globalMaxAttempts int
+	maxKeys           int
+	attempts          map[string][]time.Time
+	globalAttempts    []time.Time
 }
 
-func NewRateLimiter(maxFails int, window time.Duration) *RateLimiter {
-	return NewRateLimiterWithLimits(maxFails, maxFails*3, window, DefaultMaxRateLimitKeys)
+func NewRateLimiter(maxAttempts int, window time.Duration) *RateLimiter {
+	return NewRateLimiterWithLimits(maxAttempts, maxAttempts*3, window, DefaultMaxRateLimitKeys)
 }
 
-func NewRateLimiterWithMaxKeys(maxFails int, window time.Duration, maxKeys int) *RateLimiter {
-	return NewRateLimiterWithLimits(maxFails, maxFails*3, window, maxKeys)
+func NewRateLimiterWithMaxKeys(maxAttempts int, window time.Duration, maxKeys int) *RateLimiter {
+	return NewRateLimiterWithLimits(maxAttempts, maxAttempts*3, window, maxKeys)
 }
 
-func NewRateLimiterWithLimits(maxFails, globalMaxFails int, window time.Duration, maxKeys int) *RateLimiter {
-	if maxFails <= 0 {
-		maxFails = 5
+func NewRateLimiterWithLimits(maxAttempts, globalMaxAttempts int, window time.Duration, maxKeys int) *RateLimiter {
+	if maxAttempts <= 0 {
+		maxAttempts = 5
 	}
-	if globalMaxFails < maxFails {
-		globalMaxFails = maxFails
+	if globalMaxAttempts < maxAttempts {
+		globalMaxAttempts = maxAttempts
 	}
 	if window <= 0 {
 		window = 60 * time.Second
@@ -391,11 +391,11 @@ func NewRateLimiterWithLimits(maxFails, globalMaxFails int, window time.Duration
 		maxKeys = DefaultMaxRateLimitKeys
 	}
 	return &RateLimiter{
-		window:         window,
-		maxFails:       maxFails,
-		globalMaxFails: globalMaxFails,
-		maxKeys:        maxKeys,
-		attempts:       make(map[string][]time.Time),
+		window:            window,
+		maxAttempts:       maxAttempts,
+		globalMaxAttempts: globalMaxAttempts,
+		maxKeys:           maxKeys,
+		attempts:          make(map[string][]time.Time),
 	}
 }
 
@@ -409,12 +409,12 @@ func (r *RateLimiter) ReserveAttempt(key string) (bool, time.Duration) {
 	cutoff := now.Add(-r.window)
 
 	r.globalAttempts = pruneTimes(r.globalAttempts, cutoff)
-	if len(r.globalAttempts) >= r.globalMaxFails {
+	if len(r.globalAttempts) >= r.globalMaxAttempts {
 		return false, calcRetryAfter(r.globalAttempts[0], r.window, now)
 	}
 
 	times := r.pruneLocked(key, cutoff)
-	if len(times) >= r.maxFails {
+	if len(times) >= r.maxAttempts {
 		return false, calcRetryAfter(times[0], r.window, now)
 	}
 

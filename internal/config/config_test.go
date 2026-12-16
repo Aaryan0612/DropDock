@@ -50,6 +50,9 @@ func TestConfigValidate_AllowedOrigins(t *testing.T) {
 		"https://hp.tailnet.ts.net/",
 		"https://hp.tailnet.ts.net/app",
 		"https://hp.tailnet.ts.net?x=1",
+		"https://hp.tailnet.ts.net#frag",
+		"https://user:pass@hp.tailnet.ts.net",
+		"https:hp.tailnet.ts.net",
 		"://invalid",
 	}
 	for _, orig := range badProd {

@@ -83,17 +83,29 @@ func (c Config) Validate() error {
 	}
 
 	for _, origin := range c.AllowedOrigins {
-		u, err := url.Parse(origin)
-		if err != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-			return fmt.Errorf("allowed_origin %q must be a canonical origin without path/query/fragment", origin)
-		}
-		if c.DevHTTP {
-			if u.Scheme != "http" && u.Scheme != "https" {
-				return fmt.Errorf("allowed_origin %q must use http or https in dev mode", origin)
-			}
-		} else if u.Scheme != "https" {
-			return fmt.Errorf("allowed_origin %q must use https in production", origin)
+		if _, err := ParseCanonicalOrigin(origin, c.DevHTTP); err != nil {
+			return fmt.Errorf("allowed_origin %w", err)
 		}
 	}
 	return nil
+}
+
+// ParseCanonicalOrigin validates that raw is a canonical scheme://host[:port] origin
+// with no userinfo, opaque form, path, trailing slash, query, or fragment.
+func ParseCanonicalOrigin(raw string, allowHTTP bool) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("%q: %w", raw, err)
+	}
+	if u.Opaque != "" || u.User != nil || u.Host == "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%q must be a canonical origin (scheme://host[:port])", raw)
+	}
+	if allowHTTP {
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return "", fmt.Errorf("%q must use http or https in dev mode", raw)
+		}
+	} else if u.Scheme != "https" {
+		return "", fmt.Errorf("%q must use https in production", raw)
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host), nil
 }
