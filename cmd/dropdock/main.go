@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"dropdock/internal/activity"
@@ -101,6 +102,7 @@ func runServe(args []string) error {
 	stateDir := fs.String("state-dir", defaultStateDir(), "NVMe service-state directory")
 	listenAddr := fs.String("listen", config.DefaultListenAddr, "Loopback listen address")
 	devHTTP := fs.Bool("dev-http", false, "Local loopback HTTP dev mode (omits Secure cookie flag)")
+	allowedOrigins := fs.String("allowed-origin", "", "Comma-separated canonical HTTPS origins (e.g. https://hp.tailnet.ts.net)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -108,6 +110,13 @@ func runServe(args []string) error {
 	cfg := config.Default(*stateDir)
 	cfg.ListenAddr = *listenAddr
 	cfg.DevHTTP = *devHTTP
+	if strings.TrimSpace(*allowedOrigins) != "" {
+		for _, o := range strings.Split(*allowedOrigins, ",") {
+			if trimmed := strings.TrimSpace(o); trimmed != "" {
+				cfg.AllowedOrigins = append(cfg.AllowedOrigins, trimmed)
+			}
+		}
+	}
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
@@ -123,10 +132,17 @@ func runServe(args []string) error {
 		return err
 	}
 
+	// DD-024 only serves short auth/JSON/static-UI requests, so bounded ReadTimeout/WriteTimeout
+	// protect against slowloris. When DD-026 adds multi-gigabyte streaming upload/download endpoints,
+	// replace global ReadTimeout/WriteTimeout with per-request http.ResponseController progress deadlines.
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           srv,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10, // 64 KiB
 	}
 	fmt.Printf("DropDock listening on http://%s (mode=%s)\n", cfg.ListenAddr, map[bool]string{true: "dev-http", false: "prod-https"}[cfg.DevHTTP])
 	return httpSrv.ListenAndServe()

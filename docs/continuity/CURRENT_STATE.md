@@ -1,9 +1,9 @@
 # DropDock — current state
 
-**Snapshot version:** 12
+**Snapshot version:** 18
 **Updated:** 2026-12-16
 **Project pack:** v1.2.2 visual quality, GSD quickstart and context-preservation checklist
-**Implementation status:** `DD-001`, `DD-032`, `DD-023`, and `DD-024` (including all 7 review findings) are `DONE` and committed on `main`. Ready for `DD-025` authorization.
+**Implementation status:** `DD-001`, `DD-032`, `DD-023`, `DD-024`, and `DD-033` (approved at `8b7b0cb` on `fix/dd-024-security-hardening`) are `DONE`. `DD-025` is `READY`.
 
 > This is the fast resume index, not the source of truth. A new agent must inspect actual source, tests, task ledger, evidence and worktree.
 
@@ -50,8 +50,9 @@ DropDock is not a unified workstation, remote desktop, KVM, shared mouse/keyboar
 
 ## Current task and next action
 
-**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE` + all 7 review findings resolved; `evidence.md` E-014).
-**Next action:** Await authorization to mark `DD-025` `READY` and implement mount-identity verification, `os.Root` path safety, and crash-durable no-overwrite commit (`storage-commit.md`). Do not start `DD-025` or `DD-026` yet.
+**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE`), `DD-033` (`DONE` at `8b7b0cb`; `evidence.md` E-020).
+**Next READY task:** `DD-025` — Implement mount-identity guard, `os.Root` path safety, and crash-durable no-overwrite commit (`specs/0001-dropdock-platform/contracts/storage-commit.md`).
+**Note:** Non-blocking follow-up logged for `internal/activity/logger.go` (`f.Close()` error path after `f.Sync()` skipping dir-sync on newly created log).
 
 ## Approval boundaries
 
@@ -59,4 +60,4 @@ No agent may autonomously change the HP, install or enable services, modify `/et
 
 ## Latest handoff
 
-[`HANDOFFS/2026-12-16T1530Z__DD-024-FIXES__Antigravity.md`](HANDOFFS/2026-12-16T1530Z__DD-024-FIXES__Antigravity.md)
+[`HANDOFFS/2026-12-16T1815Z__DD-033-CLOSE__Antigravity.md`](HANDOFFS/2026-12-16T1815Z__DD-033-CLOSE__Antigravity.md)

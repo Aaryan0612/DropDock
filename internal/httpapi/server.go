@@ -26,6 +26,7 @@ type Server struct {
 	cfg      config.Config
 	sessions *auth.SessionStore
 	limiter  *auth.RateLimiter
+	authSem  chan struct{}
 	activity *activity.Logger
 	uiFS     fs.FS
 	mux      *http.ServeMux
@@ -51,6 +52,7 @@ func NewServer(cfg config.Config, sessions *auth.SessionStore, limiter *auth.Rat
 		cfg:      cfg,
 		sessions: sessions,
 		limiter:  limiter,
+		authSem:  make(chan struct{}, auth.DefaultMaxConcurrentArgon2),
 		activity: act,
 		uiFS:     subUI,
 		mux:      http.NewServeMux(),
@@ -140,14 +142,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clientKey := clientIPKey(r.RemoteAddr)
-	if allowed, retryAfter := s.limiter.Allow(clientKey); !allowed {
-		s.logEvent("login_rate_limited", "blocked", "too many failed attempts")
-		w.Header().Set("Retry-After", fmtInt(int(retryAfter.Seconds())))
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts"})
-		return
-	}
-
+	// 1. Validate request payload before consuming any rate-limit reservation or Argon2 slot.
 	r.Body = http.MaxBytesReader(w, r.Body, maxLoginBodyBytes)
 	var req struct {
 		Password string `json:"password"`
@@ -163,6 +158,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 2. Load credentials before consuming a rate-limit reservation.
 	rec, err := auth.LoadCredential(s.cfg.StateDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -173,8 +169,28 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 3. Acquire Argon2 semaphore before ReserveAttempt so busy rejections do not consume attempts.
+	select {
+	case s.authSem <- struct{}{}:
+		defer func() { <-s.authSem }()
+	default:
+		w.Header().Set("Retry-After", "1")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "authentication busy; retry shortly"})
+		return
+	}
+
+	// 4. Behind Tailscale Serve on 127.0.0.1:8787, r.RemoteAddr is always 127.0.0.1:<port>.
+	// Never trust X-Forwarded-For or X-Real-IP for rate-limit bypass; ReserveAttempt atomically
+	// enforces both per-key and global sliding-window caps.
+	clientKey := clientIPKey(r.RemoteAddr)
+	if allowed, retryAfter := s.limiter.ReserveAttempt(clientKey); !allowed {
+		s.logEvent("login_rate_limited", "blocked", "too many login attempts")
+		w.Header().Set("Retry-After", fmtInt(int(retryAfter.Seconds())))
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts"})
+		return
+	}
+
 	if !auth.VerifyPassword(rec, []byte(req.Password)) {
-		s.limiter.RecordFailure(clientKey)
 		s.logEvent("login_failed", "denied", "invalid owner credentials")
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid credentials"})
 		return
@@ -183,6 +199,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.limiter.Reset(clientKey)
 	sess, err := s.sessions.Create()
 	if err != nil {
+		if errors.Is(err, auth.ErrTooManySessions) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "maximum active sessions reached"})
+			return
+		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session creation failed"})
 		return
 	}
@@ -274,38 +294,40 @@ func (s *Server) isAllowedOrigin(r *http.Request) bool {
 	// Never trust X-Forwarded-Host or similar forwarded headers for origin validation.
 	origin := r.Header.Get("Origin")
 	if origin != "" {
-		return s.validateOriginURL(origin, r.Host)
+		return s.validateOriginURL(origin, r.Host, false)
 	}
 	ref := r.Header.Get("Referer")
-	if ref == "" {
-		return true
+	if ref != "" {
+		return s.validateOriginURL(ref, r.Host, true)
 	}
-	return s.validateOriginURL(ref, r.Host)
+	// In production (HTTPS behind Tailscale Serve), mutating requests without Origin or Referer
+	// are rejected fail-closed. Only explicit DevHTTP mode permits headerless local CLI requests.
+	return s.cfg.DevHTTP
 }
 
-func (s *Server) validateOriginURL(rawURL, reqHost string) bool {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	if s.cfg.DevHTTP {
-		if u.Scheme != "http" && u.Scheme != "https" {
+func (s *Server) validateOriginURL(rawURL, reqHost string, allowPath bool) bool {
+	canonicalOrigin, err := config.ParseCanonicalOrigin(rawURL, s.cfg.DevHTTP)
+	if err != nil {
+		if !allowPath {
 			return false
 		}
-	} else {
-		// Production behind Tailscale Serve requires HTTPS origins only.
-		if u.Scheme != "https" {
+		u, pErr := url.Parse(rawURL)
+		if pErr != nil || u.Opaque != "" || u.User != nil || u.Host == "" {
+			return false
+		}
+		canonicalOrigin, err = config.ParseCanonicalOrigin(u.Scheme+"://"+u.Host, s.cfg.DevHTTP)
+		if err != nil {
 			return false
 		}
 	}
 
-	canonicalOrigin := strings.ToLower(u.Scheme + "://" + u.Host)
 	for _, allowed := range s.cfg.AllowedOrigins {
-		if canonicalOrigin == strings.ToLower(strings.TrimRight(allowed, "/")) {
+		if canonicalOrigin == strings.ToLower(allowed) {
 			return true
 		}
 	}
-	return strings.EqualFold(u.Host, reqHost)
+	u, _ := url.Parse(canonicalOrigin)
+	return u != nil && strings.EqualFold(u.Host, reqHost)
 }
 
 func (s *Server) logEvent(name, outcome, detail string) {

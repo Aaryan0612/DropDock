@@ -157,6 +157,97 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` & `linux/amd64`): `PASS`.
   - Interactive PTY `init-auth` (`ECHO_CHECK: PASS`, `0600` `auth.json`), `curl` CSP/login/logout/401 smoke tests, and Playwright browser re-verification on `http://127.0.0.1:8787` (0 console/CSP errors, desktop `1280x800` & mobile `390x844`, keyboard focus, sign out): `PASS`.
 
+## E-015 — DD-033 security-hardening remediation verification
+
+- **Task / Gate:** `DD-033` (Stage B / G2)
+- **Date/time:** `2026-12-16T21:45+05:30` (`2026-12-16T16:15Z`)
+- **Branch:** `fix/dd-024-security-hardening` (branched from `origin/main` at `1530336`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`, `node v24.22.3`, `npm 11.19.1`
+- **Remediations verified:**
+  1. `internal/auth/auth.go`: `InitAuth` uses `O_WRONLY|O_CREATE|O_EXCL` (`ErrCredentialExists` on existing `auth.json`, `f.Sync()` + dir sync); `ValidateArgon2Params` & `ValidateCredentialRecord` bound Time/Memory/Threads/KeyLen/salt/digest before `argon2.IDKey`; `SessionStore` & `RateLimiter` enforce `DefaultMaxSessions=64` and `DefaultMaxRateLimitKeys=1024` with expired cleanup & oldest eviction.
+  2. `internal/activity/logger.go`: `recoverLastSequence` scans active + rotated `activity.jsonl.1..N` checking `scanner.Err()`; `Log` checks `Write`, `f.Sync()`, and `f.Close()`.
+  3. `cmd/dropdock/main.go`: `ReadHeaderTimeout: 10s`, `ReadTimeout: 30s`, `WriteTimeout: 30s`, `IdleTimeout: 60s`, `MaxHeaderBytes: 1 MiB` with documented `DD-026` streaming `http.ResponseController` policy; added `--allowed-origin`.
+  4. `internal/httpapi/server.go`: `isAllowedOrigin` rejects headerless (`!Origin && !Referer`) mutating requests in `!DevHTTP` production mode.
+  5. `.gitignore` & `web/tsconfig.tsbuildinfo`: Removed `web/tsconfig.tsbuildinfo` from Git and added `*.tsbuildinfo` to `.gitignore`.
+- **Verification commands:**
+  - `cd web && npm ci && npm run build`: `PASS` (`0` errors, JS `60.84 kB` gzipped).
+  - `GOCACHE=/tmp/go-build gofmt -l cmd internal web` & `go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 13 tests across `activity`, `auth`, `config`, `httpapi`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
+## E-016 — DD-033 P0/P1 independent-review corrections verification
+
+- **Task / Gate:** `DD-033` follow-up remediation (Stage B / G2)
+- **Date/time:** `2026-12-16T22:15+05:30` (`2026-12-16T16:45Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `8355990`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **P0/P1 remediations implemented & verified:**
+  1. **P0-1 (`internal/auth/auth.go`):** `InitAuth` creates `os.CreateTemp(stateDir, "auth.json.tmp-*")` (`0600`), writes/syncs/closes temp file, publishes atomically via `os.Link` (failing with `ErrCredentialExists` if `auth.json` exists), removes temp file, and calls `syncDir(stateDir)` propagating errors. Added `TestInitAuth_FailedPublishCleanup`.
+  2. **P0-2 (`internal/auth/auth.go`, `internal/httpapi/server.go`):** Replaced `Allow`/`RecordFailure` with atomic `ReserveAttempt` enforcing per-key, global (`globalMaxFails`), and bounded key-map limits (single oldest-key eviction, global window unaffected by key churn); added `authSem` (`DefaultMaxConcurrentArgon2 = 2`) bounding concurrent Argon2id verifications; documented `127.0.0.1` `RemoteAddr` behind Tailscale Serve (ignoring forwarded IP headers). Added `TestRateLimiter_ConcurrentAndKeyChurn`.
+  3. **P0-3 (`internal/activity/logger.go`):** Added `syncDir` on active-log creation and rotation (propagating open/sync/close errors) and `bufio.Reader` recovery tolerating incomplete trailing JSONL records at EOF. Added partial-record recovery test in `logger_test.go`.
+  4. **P1 (`internal/auth/auth.go`, `internal/config/config.go`, `cmd/dropdock/main.go`, `internal/httpapi/server.go`):** `SessionStore.Create` returns `ErrTooManySessions` (`503`) without evicting active sessions; `Config.Validate` enforces canonical `https://<host>` `AllowedOrigins` in prod; `MaxHeaderBytes` reduced to `64 KiB`; added Argon2/salt boundary tests and session capacity test.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 ./...`: `PASS` (all 17 tests across `activity`, `auth`, `config`, `httpapi`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
+## E-017 — DD-033 final P1/P2 independent-review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T22:50+05:30` (`2026-12-16T17:20Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `73a562c`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **P1/P2 corrections verified:**
+  1. **P1 (`internal/activity/logger.go`):** Added `repairActiveLog()` during `NewLogger` startup to truncate invalid incomplete trailing fragments to the last valid newline (or finish valid unterminated records with `\n`) and `Sync()` before allowing appends. Added `TestLogger_RepairIncompleteTailAndMonotonicRestart`.
+  2. **P1 (`internal/httpapi/server.go`, `internal/auth/auth.go`):** Reordered `handleLogin` so payload decode/EOF validation, `LoadCredential`, and `authSem` acquisition happen *before* `ReserveAttempt` (malformed `400` and busy `503` no longer consume attempts, and `defer` releases `authSem` on every exit path). Renamed `globalMaxFails` -> `globalMaxAttempts`. Added `TestLoginReservationOrdering_MalformedAndSemaphoreBusy`.
+  3. **P2 (`internal/activity/logger.go`):** `rotateLocked()` tracks partial mutations, propagates unexpected `os.Stat` errors, and calls `syncDir` preserving both rename and sync errors via `errors.Join`. Rejected `maxFiles < 2` in `NewLogger` (`0` defaults to `5`). Added `TestLogger_MaxFilesValidationAndBoundedRotation`.
+  4. **P2 (`internal/config/config.go`, `internal/httpapi/server.go`):** Added `ParseCanonicalOrigin` rejecting userinfo, opaque URLs, paths (on `Origin`), queries, fragments, and trailing slashes. Added positive/negative tests in `config_test.go` and `server_test.go`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 20 tests across `activity`, `auth`, `config`, `httpapi`).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
+## E-018 — DD-033 final v2 review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T23:20+05:30` (`2026-12-16T17:50Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `97892da`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **Fixes verified:**
+  1. **P1 (`internal/activity/logger.go`):** `Log()` captures `preSize`, checks both `n != len(line)` and `writeErr != nil`, closes `f`, rolls back via `truncateAndSync` (`rollbackFn`), decrements `seq` on successful rollback, or marks `unhealthy=true` (preserving joined `writeErr` + `rollbackErr`) and rejects subsequent appends. Added `TestLogger_PartialWriteRollback` and `TestLogger_PartialWriteFailedRollbackMarksUnhealthy`.
+  2. **P2 (`internal/auth/auth.go`):** `initAuthWithHooks` calls `syncDir(stateDir)` immediately after `os.Link` publication (before `removeFn`), and returns `ErrTempCleanupFailed` if temp cleanup fails so callers can distinguish durable publication from failed publication. Added `TestInitAuth_TempCleanupFailureAfterDurablePublish`.
+  3. **P2 (`internal/config/config.go`):** `ParseCanonicalOrigin` validates non-empty hostnames, rejects empty ports, validates explicit ports in `1-65535`, and preserves bracketed IPv6 origins (`[::1]`, `[::1]:8443`). Added positive/negative tests in `config_test.go`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 23 tests across `activity` 5, `auth` 10, `config` 3, `httpapi` 5).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
+## E-019 — DD-033 final v3 review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T23:37+05:30` (`2026-12-16T18:07Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `956f92b`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **Fixes verified:**
+  1. **P1 (`internal/activity/logger.go`):** `f.Sync()` failure now routes through `handleUncertainWrite`: closes `f`, rolls back via `rollbackFn` (`truncateAndSync`), decrements `seq` only after confirmed rollback, or marks `unhealthy=true` (preserving joined sync + rollback errors) and rejects subsequent writes. Added `TestLogger_SyncFailureRollbackAndRecovery`.
+  2. **P2 (`internal/activity/logger.go`):** Added `pendingDirSync` state. When rollback succeeds on a newly created active log (initial creation or post-rotation), `syncDirFn(l.stateDir)` runs; any dir-sync failure sets `pendingDirSync=true` and propagates the error so the next successful `Log()` retries `syncDirFn`. Added `TestLogger_FirstWriteRollbackSyncsDir`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 25 tests across `activity` 7, `auth` 10, `config` 3, `httpapi` 5).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
+## E-020 — DD-033 approved & closed; DD-025 marked READY
+
+- **Task / Gate:** `DD-033` (`DONE`, Stage B / G2) → `DD-025` (`READY`, Stage B / G3)
+- **Date/time:** `2026-12-16T23:42+05:30` (`2026-12-16T18:12Z`)
+- **Approved commit:** `8b7b0cb` on branch `fix/dd-024-security-hardening`
+- **Reviewer:** ChatGPT independent code review (`APPROVED`).
+- **Non-blocking follow-up recorded:** In `internal/activity/logger.go` (`Log()`), if `f.Close()` returns an error after a successful `f.Sync()` on a newly created active log, `syncDirFn` is skipped for that call; track as a minor follow-up without blocking `DD-025`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.
