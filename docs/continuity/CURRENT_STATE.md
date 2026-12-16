@@ -60,4 +60,4 @@ No agent may autonomously change the HP, install or enable services, modify `/et
 
 ## Latest handoff
 
-[`HANDOFFS/2026-12-16T1810Z__DD-033-V3__Antigravity.md`](HANDOFFS/2026-12-16T1810Z__DD-033-V3__Antigravity.md)
+[`HANDOFFS/2026-12-16T1815Z__DD-033-CLOSE__Antigravity.md`](HANDOFFS/2026-12-16T1815Z__DD-033-CLOSE__Antigravity.md)

@@ -415,6 +415,13 @@
       "type": "handoff",
       "title": "DD-033 final v3 corrections handoff",
       "path": "docs/continuity/HANDOFFS/2026-12-16T1810Z__DD-033-V3__Antigravity.md",
+      "status": "previous"
+    },
+    {
+      "id": "HANDOFF-DD033-CLOSE",
+      "type": "handoff",
+      "title": "DD-033 formal closure handoff",
+      "path": "docs/continuity/HANDOFFS/2026-12-16T1815Z__DD-033-CLOSE__Antigravity.md",
       "status": "latest"
     }
   ],
@@ -832,6 +839,16 @@
     {
       "from": "CONT-CURRENT",
       "to": "HANDOFF-DD033-V3",
+      "type": "points_to_previous"
+    },
+    {
+      "from": "HANDOFF-DD033-CLOSE",
+      "to": "CONT-CURRENT",
+      "type": "updates"
+    },
+    {
+      "from": "CONT-CURRENT",
+      "to": "HANDOFF-DD033-CLOSE",
       "type": "points_to_latest"
     }
   ]
