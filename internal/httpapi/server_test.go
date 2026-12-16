@@ -251,3 +251,33 @@ func TestSecurityRegressions_OriginCSPTrailingJSON(t *testing.T) {
 		t.Fatalf("expected 403 for missing Origin and Referer in prod, got %d", noHdrRec.Code)
 	}
 }
+
+func TestSessionCapacity_Returns503WithoutEviction(t *testing.T) {
+	stateDir := t.TempDir()
+	pass := []byte("dropdock-owner-test-password-123")
+	if err := auth.InitAuth(stateDir, pass, auth.Argon2Params{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 32}); err != nil {
+		t.Fatalf("InitAuth: %v", err)
+	}
+	cfg := config.Default(stateDir)
+	cfg.DevHTTP = true
+	ui := fstest.MapFS{"dist/index.html": {Data: []byte("<!doctype html><html></html>")}}
+	srv, err := NewServer(cfg, auth.NewSessionStoreWithLimit(time.Hour, 1), auth.NewRateLimiter(10, time.Minute), nil, ui)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+
+	body, _ := json.Marshal(map[string]string{"password": string(pass)})
+	r1 := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+	w1 := httptest.NewRecorder()
+	srv.ServeHTTP(w1, r1)
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first login expected 200, got %d", w1.Code)
+	}
+
+	r2 := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+	w2 := httptest.NewRecorder()
+	srv.ServeHTTP(w2, r2)
+	if w2.Code != http.StatusServiceUnavailable {
+		t.Fatalf("second login at session capacity expected 503, got %d", w2.Code)
+	}
+}

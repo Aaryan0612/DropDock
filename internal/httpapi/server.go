@@ -26,6 +26,7 @@ type Server struct {
 	cfg      config.Config
 	sessions *auth.SessionStore
 	limiter  *auth.RateLimiter
+	authSem  chan struct{}
 	activity *activity.Logger
 	uiFS     fs.FS
 	mux      *http.ServeMux
@@ -51,6 +52,7 @@ func NewServer(cfg config.Config, sessions *auth.SessionStore, limiter *auth.Rat
 		cfg:      cfg,
 		sessions: sessions,
 		limiter:  limiter,
+		authSem:  make(chan struct{}, auth.DefaultMaxConcurrentArgon2),
 		activity: act,
 		uiFS:     subUI,
 		mux:      http.NewServeMux(),
@@ -140,9 +142,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Behind Tailscale Serve on 127.0.0.1:8787, r.RemoteAddr is always 127.0.0.1:<port>.
+	// Never trust X-Forwarded-For or X-Real-IP for rate-limit bypass; ReserveAttempt atomically
+	// enforces both per-key and global sliding-window caps.
 	clientKey := clientIPKey(r.RemoteAddr)
-	if allowed, retryAfter := s.limiter.Allow(clientKey); !allowed {
-		s.logEvent("login_rate_limited", "blocked", "too many failed attempts")
+	if allowed, retryAfter := s.limiter.ReserveAttempt(clientKey); !allowed {
+		s.logEvent("login_rate_limited", "blocked", "too many login attempts")
 		w.Header().Set("Retry-After", fmtInt(int(retryAfter.Seconds())))
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts"})
 		return
@@ -173,8 +178,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Bound concurrent Argon2id verifications to protect the 2-core / 8 GB HP.
+	select {
+	case s.authSem <- struct{}{}:
+		defer func() { <-s.authSem }()
+	default:
+		w.Header().Set("Retry-After", "1")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "authentication busy; retry shortly"})
+		return
+	}
+
 	if !auth.VerifyPassword(rec, []byte(req.Password)) {
-		s.limiter.RecordFailure(clientKey)
 		s.logEvent("login_failed", "denied", "invalid owner credentials")
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid credentials"})
 		return
@@ -183,6 +197,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.limiter.Reset(clientKey)
 	sess, err := s.sessions.Create()
 	if err != nil {
+		if errors.Is(err, auth.ErrTooManySessions) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "maximum active sessions reached"})
+			return
+		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session creation failed"})
 		return
 	}

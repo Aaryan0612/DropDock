@@ -1,9 +1,9 @@
 # DropDock — current state
 
-**Snapshot version:** 13
+**Snapshot version:** 14
 **Updated:** 2026-12-16
 **Project pack:** v1.2.2 visual quality, GSD quickstart and context-preservation checklist
-**Implementation status:** `DD-001`, `DD-032`, `DD-023`, `DD-024`, and `DD-033` (security-hardening remediation on branch `fix/dd-024-security-hardening`) are `DONE`. Ready for independent review before `DD-025`.
+**Implementation status:** `DD-001`, `DD-032`, `DD-023`, `DD-024`, and `DD-033` (including P0/P1 follow-up corrections on branch `fix/dd-024-security-hardening`) are `DONE`. Ready for independent review before merging or starting `DD-025`.
 
 > This is the fast resume index, not the source of truth. A new agent must inspect actual source, tests, task ledger, evidence and worktree.
 
@@ -50,8 +50,8 @@ DropDock is not a unified workstation, remote desktop, KVM, shared mouse/keyboar
 
 ## Current task and next action
 
-**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE`), `DD-033` (`DONE` on `fix/dd-024-security-hardening`; `evidence.md` E-015).
-**Next action:** Independent review of `DD-033` on branch `fix/dd-024-security-hardening` before merging/pushing or starting `DD-025`.
+**Completed:** `DD-001` (`DONE`), `DD-032` (`DONE`), `DD-023` (`DONE`), `DD-024` (`DONE`), `DD-033` (`DONE` + P0/P1 corrections on `fix/dd-024-security-hardening`; `evidence.md` E-016).
+**Next action:** Independent review of the new remediation commit on `fix/dd-024-security-hardening` before merging/pushing or starting `DD-025`.
 
 ## Approval boundaries
 
@@ -59,4 +59,4 @@ No agent may autonomously change the HP, install or enable services, modify `/et
 
 ## Latest handoff
 
-[`HANDOFFS/2026-12-16T1615Z__DD-033__Antigravity.md`](HANDOFFS/2026-12-16T1615Z__DD-033__Antigravity.md)
+[`HANDOFFS/2026-12-16T1645Z__DD-033-P0__Antigravity.md`](HANDOFFS/2026-12-16T1645Z__DD-033-P0__Antigravity.md)

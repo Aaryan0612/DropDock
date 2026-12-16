@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"path/filepath"
 	"strings"
 )
@@ -79,6 +80,20 @@ func (c Config) Validate() error {
 	}
 	if c.MinDiskReservePercent < 0 || c.MinDiskReservePercent > 95 {
 		return errors.New("min_disk_reserve_percent must be between 0 and 95")
+	}
+
+	for _, origin := range c.AllowedOrigins {
+		u, err := url.Parse(origin)
+		if err != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("allowed_origin %q must be a canonical origin without path/query/fragment", origin)
+		}
+		if c.DevHTTP {
+			if u.Scheme != "http" && u.Scheme != "https" {
+				return fmt.Errorf("allowed_origin %q must use http or https in dev mode", origin)
+			}
+		} else if u.Scheme != "https" {
+			return fmt.Errorf("allowed_origin %q must use https in production", origin)
+		}
 	}
 	return nil
 }

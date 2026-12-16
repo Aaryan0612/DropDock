@@ -142,7 +142,7 @@ func runServe(args []string) error {
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    1 << 20, // 1 MiB
+		MaxHeaderBytes:    64 << 10, // 64 KiB
 	}
 	fmt.Printf("DropDock listening on http://%s (mode=%s)\n", cfg.ListenAddr, map[bool]string{true: "dev-http", false: "prod-https"}[cfg.DevHTTP])
 	return httpSrv.ListenAndServe()

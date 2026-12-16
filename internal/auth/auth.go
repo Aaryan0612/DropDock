@@ -16,13 +16,15 @@ import (
 )
 
 const (
-	AuthFileName            = "auth.json"
-	MinPasswordLength       = 12
-	DefaultSessionTTL       = 12 * time.Hour
-	DefaultMaxSessions      = 64
-	DefaultMaxRateLimitKeys = 1024
-	SessionCookieName       = "dropdock_session"
-	CredentialSchemeV1      = "argon2id-v1"
+	AuthFileName               = "auth.json"
+	MinPasswordLength          = 12
+	DefaultSessionTTL          = 12 * time.Hour
+	DefaultMaxSessions         = 64
+	DefaultMaxRateLimitKeys    = 1024
+	DefaultGlobalMaxFails      = 15
+	DefaultMaxConcurrentArgon2 = 2
+	SessionCookieName          = "dropdock_session"
+	CredentialSchemeV1         = "argon2id-v1"
 
 	minArgon2Time    uint32 = 1
 	maxArgon2Time    uint32 = 10
@@ -36,7 +38,10 @@ const (
 	maxSaltBytes            = 64
 )
 
-var ErrCredentialExists = errors.New("owner credentials already exist; refusing to overwrite")
+var (
+	ErrCredentialExists = errors.New("owner credentials already exist; refusing to overwrite")
+	ErrTooManySessions  = errors.New("maximum active sessions reached")
+)
 
 // Argon2Params holds Argon2id work factors.
 // Defaults are conservative for the HP Ryzen 3 3250U (2C/4T, 8 GB RAM) and must be benchmarked on HP before DD-028.
@@ -82,9 +87,26 @@ type CredentialRecord struct {
 	CreatedAtUTC string       `json:"created_at_utc"`
 }
 
-// InitAuth hashes password with Argon2id and creates auth.json atomically with O_CREATE|O_EXCL.
-// It never overwrites an existing credential file.
+func syncDir(dir string) error {
+	df, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	syncErr := df.Sync()
+	closeErr := df.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
+}
+
+// InitAuth hashes password with Argon2id, writes and syncs a temporary file in stateDir (0600),
+// and publishes it atomically via os.Link without replacing an existing auth.json.
 func InitAuth(stateDir string, password []byte, params Argon2Params) error {
+	return initAuthWithPublish(stateDir, password, params, os.Link)
+}
+
+func initAuthWithPublish(stateDir string, password []byte, params Argon2Params, linkFn func(oldname, newname string) error) error {
 	if len(password) < MinPasswordLength {
 		return fmt.Errorf("password must be at least %d bytes", MinPasswordLength)
 	}
@@ -114,37 +136,51 @@ func InitAuth(stateDir string, password []byte, params Argon2Params) error {
 	}
 	data = append(data, '\n')
 
-	finalPath := filepath.Join(stateDir, AuthFileName)
-	f, err := os.OpenFile(finalPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	tmpFile, err := os.CreateTemp(stateDir, AuthFileName+".tmp-*")
 	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return ErrCredentialExists
-		}
-		return err
+		return fmt.Errorf("create temp credential file: %w", err)
 	}
-
-	cleanup := true
+	tmpPath := tmpFile.Name()
+	tmpClosed := false
+	cleanupTmp := true
 	defer func() {
-		if cleanup {
-			_ = f.Close()
-			_ = os.Remove(finalPath)
+		if !tmpClosed {
+			_ = tmpFile.Close()
+		}
+		if cleanupTmp {
+			_ = os.Remove(tmpPath)
 		}
 	}()
 
-	if _, err := f.Write(data); err != nil {
+	if err := tmpFile.Chmod(0o600); err != nil {
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if _, err := tmpFile.Write(data); err != nil {
 		return err
 	}
-	if err := f.Close(); err != nil {
+	if err := tmpFile.Sync(); err != nil {
 		return err
 	}
-	cleanup = false
+	if err := tmpFile.Close(); err != nil {
+		return err
+	}
+	tmpClosed = true
 
-	if dirF, err := os.Open(stateDir); err == nil {
-		_ = dirF.Sync()
-		_ = dirF.Close()
+	finalPath := filepath.Join(stateDir, AuthFileName)
+	if err := linkFn(tmpPath, finalPath); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return ErrCredentialExists
+		}
+		return fmt.Errorf("publish credentials: %w", err)
+	}
+
+	if err := os.Remove(tmpPath); err != nil {
+		return fmt.Errorf("cleanup temp credential file: %w", err)
+	}
+	cleanupTmp = false
+
+	if err := syncDir(stateDir); err != nil {
+		return fmt.Errorf("sync state dir: %w", err)
 	}
 	return nil
 }
@@ -248,7 +284,8 @@ func randomToken(numBytes int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// Create prunes expired sessions, enforces maxSessions by evicting the earliest-expiring entry, and issues a new session.
+// Create prunes expired sessions and issues a new session, returning ErrTooManySessions
+// if maxSessions active sessions already exist (never silently evicting an active session).
 func (s *SessionStore) Create() (Session, error) {
 	id, err := randomToken(32)
 	if err != nil {
@@ -273,22 +310,8 @@ func (s *SessionStore) Create() (Session, error) {
 			delete(s.sessions, k)
 		}
 	}
-	for len(s.sessions) >= s.maxSessions {
-		var oldestKey string
-		var oldestExp time.Time
-		first := true
-		for k, v := range s.sessions {
-			if first || v.ExpiresAt.Before(oldestExp) {
-				oldestKey = k
-				oldestExp = v.ExpiresAt
-				first = false
-			}
-		}
-		if oldestKey != "" {
-			delete(s.sessions, oldestKey)
-		} else {
-			break
-		}
+	if len(s.sessions) >= s.maxSessions {
+		return Session{}, ErrTooManySessions
 	}
 	s.sessions[id] = sess
 	return sess, nil
@@ -335,22 +358,31 @@ func (s *SessionStore) Count() int {
 	return len(s.sessions)
 }
 
-// RateLimiter implements a bounded sliding-window login failure limiter per key.
+// RateLimiter implements an atomic sliding-window login limiter with both per-key and global caps.
 type RateLimiter struct {
-	mu       sync.Mutex
-	window   time.Duration
-	maxFails int
-	maxKeys  int
-	attempts map[string][]time.Time
+	mu             sync.Mutex
+	window         time.Duration
+	maxFails       int
+	globalMaxFails int
+	maxKeys        int
+	attempts       map[string][]time.Time
+	globalAttempts []time.Time
 }
 
 func NewRateLimiter(maxFails int, window time.Duration) *RateLimiter {
-	return NewRateLimiterWithMaxKeys(maxFails, window, DefaultMaxRateLimitKeys)
+	return NewRateLimiterWithLimits(maxFails, maxFails*3, window, DefaultMaxRateLimitKeys)
 }
 
 func NewRateLimiterWithMaxKeys(maxFails int, window time.Duration, maxKeys int) *RateLimiter {
+	return NewRateLimiterWithLimits(maxFails, maxFails*3, window, maxKeys)
+}
+
+func NewRateLimiterWithLimits(maxFails, globalMaxFails int, window time.Duration, maxKeys int) *RateLimiter {
 	if maxFails <= 0 {
 		maxFails = 5
+	}
+	if globalMaxFails < maxFails {
+		globalMaxFails = maxFails
 	}
 	if window <= 0 {
 		window = 60 * time.Second
@@ -359,46 +391,40 @@ func NewRateLimiterWithMaxKeys(maxFails int, window time.Duration, maxKeys int) 
 		maxKeys = DefaultMaxRateLimitKeys
 	}
 	return &RateLimiter{
-		window:   window,
-		maxFails: maxFails,
-		maxKeys:  maxKeys,
-		attempts: make(map[string][]time.Time),
+		window:         window,
+		maxFails:       maxFails,
+		globalMaxFails: globalMaxFails,
+		maxKeys:        maxKeys,
+		attempts:       make(map[string][]time.Time),
 	}
 }
 
-// Allow checks whether key is currently rate-limited without recording a failure.
-func (r *RateLimiter) Allow(key string) (bool, time.Duration) {
+// ReserveAttempt atomically checks both per-key and global limits and reserves an attempt slot.
+// This eliminates TOCTOU races under concurrent login floods.
+func (r *RateLimiter) ReserveAttempt(key string) (bool, time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	now := time.Now()
 	cutoff := now.Add(-r.window)
+
+	r.globalAttempts = pruneTimes(r.globalAttempts, cutoff)
+	if len(r.globalAttempts) >= r.globalMaxFails {
+		return false, calcRetryAfter(r.globalAttempts[0], r.window, now)
+	}
+
 	times := r.pruneLocked(key, cutoff)
 	if len(times) >= r.maxFails {
-		retryAfter := times[0].Add(r.window).Sub(now)
-		if retryAfter < time.Second {
-			retryAfter = time.Second
-		}
-		return false, retryAfter
+		return false, calcRetryAfter(times[0], r.window, now)
 	}
-	return true, 0
-}
 
-// RecordFailure records a failed login attempt for key, evicting expired or oldest keys if at capacity.
-func (r *RateLimiter) RecordFailure(key string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	now := time.Now()
-	cutoff := now.Add(-r.window)
-	times := r.pruneLocked(key, cutoff)
 	if len(times) == 0 && len(r.attempts) >= r.maxKeys {
-		// Prune all keys first.
+		// Evict expired entries first; if still full, evict only the single oldest key
+		// so source-key churn cannot wipe all throttling state (and global limit still holds).
 		for k := range r.attempts {
 			r.pruneLocked(k, cutoff)
 		}
-		// If still at capacity, evict the key with the oldest most-recent attempt.
-		for len(r.attempts) >= r.maxKeys {
+		if len(r.attempts) >= r.maxKeys {
 			var oldestKey string
 			var oldestTime time.Time
 			first := true
@@ -412,15 +438,16 @@ func (r *RateLimiter) RecordFailure(key string) {
 			}
 			if oldestKey != "" {
 				delete(r.attempts, oldestKey)
-			} else {
-				break
 			}
 		}
 	}
+
 	r.attempts[key] = append(times, now)
+	r.globalAttempts = append(r.globalAttempts, now)
+	return true, 0
 }
 
-// Reset clears recorded failures on successful login.
+// Reset clears recorded per-key attempts after a successful login.
 func (r *RateLimiter) Reset(key string) {
 	r.mu.Lock()
 	delete(r.attempts, key)
@@ -435,17 +462,29 @@ func (r *RateLimiter) KeyCount() int {
 }
 
 func (r *RateLimiter) pruneLocked(key string, cutoff time.Time) []time.Time {
-	orig := r.attempts[key]
-	kept := orig[:0]
-	for _, t := range orig {
-		if t.After(cutoff) {
-			kept = append(kept, t)
-		}
-	}
+	kept := pruneTimes(r.attempts[key], cutoff)
 	if len(kept) == 0 {
 		delete(r.attempts, key)
 		return nil
 	}
 	r.attempts[key] = kept
 	return kept
+}
+
+func pruneTimes(orig []time.Time, cutoff time.Time) []time.Time {
+	kept := orig[:0]
+	for _, t := range orig {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	return kept
+}
+
+func calcRetryAfter(oldest time.Time, window time.Duration, now time.Time) time.Duration {
+	d := oldest.Add(window).Sub(now)
+	if d < time.Second {
+		return time.Second
+	}
+	return d
 }

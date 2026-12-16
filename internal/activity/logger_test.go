@@ -59,4 +59,26 @@ func TestLogger_AppendRecoverAndRotate(t *testing.T) {
 	if len(events3) == 0 || events3[0].Sequence <= 5 {
 		t.Fatalf("expected sequence recovered from rotated log (>5), got %+v", events3)
 	}
+
+	// Append an incomplete trailing JSONL record (simulating a mid-write crash) and verify recovery.
+	f, err := os.OpenFile(filepath.Join(dir, "activity.jsonl"), os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatalf("open for partial write: %v", err)
+	}
+	if _, err := f.WriteString(`{"sequence":999,"event_name":"partial`); err != nil {
+		t.Fatalf("write partial line: %v", err)
+	}
+	_ = f.Close()
+
+	l4, err := NewLogger(dir, 200, 3)
+	if err != nil {
+		t.Fatalf("NewLogger should tolerate incomplete trailing JSONL record, got: %v", err)
+	}
+	events4, err := l4.Recent(5)
+	if err != nil {
+		t.Fatalf("Recent should tolerate incomplete trailing JSONL record, got: %v", err)
+	}
+	if len(events4) == 0 || events4[0].EventName != "after_rotation_gap" {
+		t.Fatalf("expected last valid event after_rotation_gap, got %+v", events4)
+	}
 }

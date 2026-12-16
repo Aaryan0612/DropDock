@@ -2,8 +2,11 @@ package activity
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -26,10 +29,13 @@ type Event struct {
 }
 
 // Logger writes bounded, rotated JSONL activity records into the NVMe state dir.
-// Durability contract: each Log call opens with O_APPEND (0600), writes one JSONL line,
-// calls f.Sync() to flush to NVMe, and checks f.Close() errors.
+// Durability contract:
+//   - Creating a new active log or rotating files syncs the parent directory and propagates errors.
+//   - Each Log call opens with O_APPEND (0600), writes one JSONL line, calls f.Sync(), and checks f.Close().
+//   - Recovery across active and rotated logs tolerates an incomplete trailing JSONL line from a crash.
 type Logger struct {
 	mu           sync.Mutex
+	stateDir     string
 	path         string
 	maxFileBytes int64
 	maxFiles     int
@@ -50,6 +56,7 @@ func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, erro
 	}
 	p := filepath.Join(stateDir, "activity.jsonl")
 	l := &Logger{
+		stateDir:     stateDir,
 		path:         p,
 		maxFileBytes: maxFileBytes,
 		maxFiles:     maxFiles,
@@ -60,6 +67,19 @@ func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, erro
 	}
 	l.seq = seq
 	return l, nil
+}
+
+func syncDir(dir string) error {
+	df, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	syncErr := df.Sync()
+	closeErr := df.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
 }
 
 func (l *Logger) recoverLastSequence() (uint64, error) {
@@ -93,30 +113,48 @@ func maxSequenceInFile(path string) (uint64, error) {
 	defer f.Close()
 
 	var maxSeq uint64
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		var ev Event
-		if err := json.Unmarshal(scanner.Bytes(), &ev); err == nil && ev.Sequence > maxSeq {
-			maxSeq = ev.Sequence
+	r := bufio.NewReaderSize(f, 64*1024)
+	for {
+		line, readErr := r.ReadBytes('\n')
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) > 0 {
+			var ev Event
+			if err := json.Unmarshal(trimmed, &ev); err == nil {
+				if ev.Sequence > maxSeq {
+					maxSeq = ev.Sequence
+				}
+			} else if !errors.Is(readErr, io.EOF) {
+				// Ignore incomplete trailing record at EOF; propagate if a non-trailing record is corrupt.
+				return 0, fmt.Errorf("corrupt non-trailing record in %s: %w", filepath.Base(path), err)
+			}
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return 0, fmt.Errorf("scan %s: %w", filepath.Base(path), err)
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			return 0, fmt.Errorf("read %s: %w", filepath.Base(path), readErr)
+		}
 	}
 	return maxSeq, nil
 }
 
 // Log appends a single redacted event, rotating if the active file exceeds maxFileBytes,
-// and syncs the record to disk.
+// and syncs the record (and parent directory on creation/rotation) to disk.
 func (l *Logger) Log(eventName, outcome, detail string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if info, err := os.Stat(l.path); err == nil && info.Size() >= l.maxFileBytes {
-		if err := l.rotateLocked(); err != nil {
-			return err
+	_, statErr := os.Stat(l.path)
+	createdNew := os.IsNotExist(statErr)
+	if statErr == nil {
+		if info, err := os.Stat(l.path); err == nil && info.Size() >= l.maxFileBytes {
+			if err := l.rotateLocked(); err != nil {
+				return err
+			}
+			createdNew = true
 		}
+	} else if !createdNew {
+		return statErr
 	}
 
 	l.seq++
@@ -148,7 +186,15 @@ func (l *Logger) Log(eventName, outcome, detail string) error {
 		_ = f.Close()
 		return err
 	}
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if createdNew {
+		if err := syncDir(l.stateDir); err != nil {
+			return fmt.Errorf("sync activity state dir: %w", err)
+		}
+	}
+	return nil
 }
 
 func (l *Logger) rotateLocked() error {
@@ -164,10 +210,14 @@ func (l *Logger) rotateLocked() error {
 			}
 		}
 	}
+	if err := syncDir(l.stateDir); err != nil {
+		return fmt.Errorf("sync activity dir after rotation: %w", err)
+	}
 	return nil
 }
 
-// Recent returns up to limit most recent events from the active JSONL file (newest first).
+// Recent returns up to limit most recent events from the active JSONL file (newest first),
+// tolerating an incomplete trailing record at EOF.
 func (l *Logger) Recent(limit int) ([]Event, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -185,16 +235,22 @@ func (l *Logger) Recent(limit int) ([]Event, error) {
 	defer f.Close()
 
 	var all []Event
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
-	for scanner.Scan() {
-		var ev Event
-		if err := json.Unmarshal(scanner.Bytes(), &ev); err == nil {
-			all = append(all, ev)
+	r := bufio.NewReaderSize(f, 64*1024)
+	for {
+		line, readErr := r.ReadBytes('\n')
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) > 0 {
+			var ev Event
+			if err := json.Unmarshal(trimmed, &ev); err == nil {
+				all = append(all, ev)
+			}
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			return nil, readErr
+		}
 	}
 
 	n := len(all)

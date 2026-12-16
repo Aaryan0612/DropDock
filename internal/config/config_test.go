@@ -37,3 +37,26 @@ func TestConfigValidate_StateDir(t *testing.T) {
 		t.Error("expected relative state_dir to be rejected")
 	}
 }
+
+func TestConfigValidate_AllowedOrigins(t *testing.T) {
+	c := Default(t.TempDir())
+	c.AllowedOrigins = []string{"https://hp.tailnet.ts.net"}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("expected canonical https origin to pass: %v", err)
+	}
+
+	badProd := []string{
+		"http://hp.tailnet.ts.net",
+		"https://hp.tailnet.ts.net/",
+		"https://hp.tailnet.ts.net/app",
+		"https://hp.tailnet.ts.net?x=1",
+		"://invalid",
+	}
+	for _, orig := range badProd {
+		c2 := Default(t.TempDir())
+		c2.AllowedOrigins = []string{orig}
+		if err := c2.Validate(); err == nil {
+			t.Errorf("expected prod allowed_origin %q to be rejected", orig)
+		}
+	}
+}
