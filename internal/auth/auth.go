@@ -39,8 +39,9 @@ const (
 )
 
 var (
-	ErrCredentialExists = errors.New("owner credentials already exist; refusing to overwrite")
-	ErrTooManySessions  = errors.New("maximum active sessions reached")
+	ErrCredentialExists  = errors.New("owner credentials already exist; refusing to overwrite")
+	ErrTempCleanupFailed = errors.New("credentials published, but temporary file cleanup failed")
+	ErrTooManySessions   = errors.New("maximum active sessions reached")
 )
 
 // Argon2Params holds Argon2id work factors.
@@ -103,10 +104,16 @@ func syncDir(dir string) error {
 // InitAuth hashes password with Argon2id, writes and syncs a temporary file in stateDir (0600),
 // and publishes it atomically via os.Link without replacing an existing auth.json.
 func InitAuth(stateDir string, password []byte, params Argon2Params) error {
-	return initAuthWithPublish(stateDir, password, params, os.Link)
+	return initAuthWithHooks(stateDir, password, params, os.Link, os.Remove)
 }
 
-func initAuthWithPublish(stateDir string, password []byte, params Argon2Params, linkFn func(oldname, newname string) error) error {
+func initAuthWithHooks(
+	stateDir string,
+	password []byte,
+	params Argon2Params,
+	linkFn func(oldname, newname string) error,
+	removeFn func(name string) error,
+) error {
 	if len(password) < MinPasswordLength {
 		return fmt.Errorf("password must be at least %d bytes", MinPasswordLength)
 	}
@@ -174,13 +181,19 @@ func initAuthWithPublish(stateDir string, password []byte, params Argon2Params, 
 		return fmt.Errorf("publish credentials: %w", err)
 	}
 
-	if err := os.Remove(tmpPath); err != nil {
-		return fmt.Errorf("cleanup temp credential file: %w", err)
+	// Sync parent directory immediately after publication so auth.json is durable even if temp cleanup fails.
+	if err := syncDir(stateDir); err != nil {
+		return fmt.Errorf("sync state dir after publication: %w", err)
+	}
+
+	if err := removeFn(tmpPath); err != nil {
+		cleanupTmp = false // avoid redundant remove attempt in defer; caller handles ErrTempCleanupFailed
+		return fmt.Errorf("%w: %v", ErrTempCleanupFailed, err)
 	}
 	cleanupTmp = false
 
 	if err := syncDir(stateDir); err != nil {
-		return fmt.Errorf("sync state dir: %w", err)
+		return fmt.Errorf("sync state dir after cleanup: %w", err)
 	}
 	return nil
 }

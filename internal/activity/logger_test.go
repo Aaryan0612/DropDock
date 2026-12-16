@@ -1,6 +1,8 @@
 package activity
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -159,5 +161,83 @@ func TestLogger_MaxFilesValidationAndBoundedRotation(t *testing.T) {
 	}
 	if info.Size() >= 400 {
 		t.Fatalf("active log grew unexpectedly large: %d bytes", info.Size())
+	}
+}
+
+func TestLogger_PartialWriteRollback(t *testing.T) {
+	dir := t.TempDir()
+	l, err := NewLogger(dir, 4096, 3)
+	if err != nil {
+		t.Fatalf("NewLogger: %v", err)
+	}
+	if err := l.Log("valid_before", "ok", "first"); err != nil {
+		t.Fatalf("Log 1: %v", err)
+	}
+	preInfo, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
+
+	// Inject partial write (writes 10 bytes then returns io.ErrShortWrite).
+	l.writeFn = func(f *os.File, p []byte) (int, error) {
+		n, _ := f.Write(p[:10])
+		return n, io.ErrShortWrite
+	}
+	if err := l.Log("partial_fail", "err", "boom"); !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("expected io.ErrShortWrite, got: %v", err)
+	}
+
+	// File size must be rolled back to pre-append size.
+	postInfo, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil {
+		t.Fatalf("Stat post rollback: %v", err)
+	}
+	if postInfo.Size() != preInfo.Size() {
+		t.Fatalf("expected rollback to size %d, got %d", preInfo.Size(), postInfo.Size())
+	}
+
+	// Restore real writeFn and verify subsequent append succeeds cleanly with monotonic seq=2.
+	l.writeFn = func(f *os.File, b []byte) (int, error) { return f.Write(b) }
+	if err := l.Log("valid_after", "ok", "second"); err != nil {
+		t.Fatalf("Log after rollback: %v", err)
+	}
+	events, err := l.Recent(10)
+	if err != nil {
+		t.Fatalf("Recent: %v", err)
+	}
+	if len(events) != 2 || events[0].Sequence != 2 || events[0].EventName != "valid_after" {
+		t.Fatalf("unexpected events after rollback: %+v", events)
+	}
+}
+
+func TestLogger_PartialWriteFailedRollbackMarksUnhealthy(t *testing.T) {
+	dir := t.TempDir()
+	l, err := NewLogger(dir, 4096, 3)
+	if err != nil {
+		t.Fatalf("NewLogger: %v", err)
+	}
+	if err := l.Log("valid_before", "ok", "first"); err != nil {
+		t.Fatalf("Log 1: %v", err)
+	}
+
+	rbErr := errors.New("simulated truncate failure")
+	l.writeFn = func(f *os.File, p []byte) (int, error) {
+		n, _ := f.Write(p[:8])
+		return n, io.ErrShortWrite
+	}
+	l.rollbackFn = func(_ string, _ int64) error {
+		return rbErr
+	}
+
+	err = l.Log("partial_and_rb_fail", "err", "boom")
+	if !errors.Is(err, io.ErrShortWrite) || !errors.Is(err, rbErr) {
+		t.Fatalf("expected joined write+rollback error, got: %v", err)
+	}
+
+	// Restore hooks; logger must remain unhealthy and reject subsequent appends.
+	l.writeFn = func(f *os.File, b []byte) (int, error) { return f.Write(b) }
+	l.rollbackFn = truncateAndSync
+	if err := l.Log("should_be_rejected", "ok", "blocked"); err == nil {
+		t.Fatal("expected unhealthy logger to reject subsequent Log()")
 	}
 }

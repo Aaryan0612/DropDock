@@ -209,6 +209,22 @@ This log starts with user-provided environment observations. It contains no Drop
   - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 20 tests across `activity`, `auth`, `config`, `httpapi`).
   - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
 
+## E-018 — DD-033 final v2 review corrections verification
+
+- **Task / Gate:** `DD-033` (`IN_REVIEW`, Stage B / G2)
+- **Date/time:** `2026-12-16T23:20+05:30` (`2026-12-16T17:50Z`)
+- **Branch:** `fix/dd-024-security-hardening` (remediation commit on top of `97892da`)
+- **Environment:** macOS (MacBook Air M4, `darwin/arm64`), `go version go1.27.5 darwin/arm64`
+- **Fixes verified:**
+  1. **P1 (`internal/activity/logger.go`):** `Log()` captures `preSize`, checks both `n != len(line)` and `writeErr != nil`, closes `f`, rolls back via `truncateAndSync` (`rollbackFn`), decrements `seq` on successful rollback, or marks `unhealthy=true` (preserving joined `writeErr` + `rollbackErr`) and rejects subsequent appends. Added `TestLogger_PartialWriteRollback` and `TestLogger_PartialWriteFailedRollbackMarksUnhealthy`.
+  2. **P2 (`internal/auth/auth.go`):** `initAuthWithHooks` calls `syncDir(stateDir)` immediately after `os.Link` publication (before `removeFn`), and returns `ErrTempCleanupFailed` if temp cleanup fails so callers can distinguish durable publication from failed publication. Added `TestInitAuth_TempCleanupFailureAfterDurablePublish`.
+  3. **P2 (`internal/config/config.go`):** `ParseCanonicalOrigin` validates non-empty hostnames, rejects empty ports, validates explicit ports in `1-65535`, and preserves bracketed IPv6 origins (`[::1]`, `[::1]:8443`). Added positive/negative tests in `config_test.go`.
+- **Verification commands (after final edit):**
+  - `gofmt -l cmd internal web`: `PASS` (clean).
+  - `GOCACHE=/tmp/go-build go vet ./...`: `PASS`.
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=1 go test -race -count=1 -v ./...`: `PASS` (all 23 tests across `activity` 5, `auth` 10, `config` 3, `httpapi` 5).
+  - `GOCACHE=/tmp/go-build CGO_ENABLED=0 go build` (`darwin/arm64` 9.5M & `linux/amd64` 10M): `PASS`.
+
 ## Future evidence template
 
 For each test record: evidence ID, requirement/AC IDs, commit SHA, date/time, machine/OS, exact command, exit code, stdout/stderr artifact path, test data, duration, measured values, pass/fail, reviewer and known limitations. Do not paste secrets or personal file contents.

@@ -86,9 +86,9 @@ func TestInitAuth_FailedPublishCleanup(t *testing.T) {
 	pass := []byte("failed-publish-password-123")
 
 	boom := errors.New("simulated link failure")
-	err := initAuthWithPublish(dir, pass, params, func(_, _ string) error {
+	err := initAuthWithHooks(dir, pass, params, func(_, _ string) error {
 		return boom
-	})
+	}, os.Remove)
 	if !errors.Is(err, boom) {
 		t.Fatalf("expected simulated link failure, got: %v", err)
 	}
@@ -99,6 +99,34 @@ func TestInitAuth_FailedPublishCleanup(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("expected temp file cleanup leaving empty dir, found %d entries", len(entries))
+	}
+}
+
+func TestInitAuth_TempCleanupFailureAfterDurablePublish(t *testing.T) {
+	dir := t.TempDir()
+	params := Argon2Params{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 32}
+	pass := []byte("durable-publish-password-123")
+
+	rmErr := errors.New("simulated remove failure")
+	err := initAuthWithHooks(dir, pass, params, os.Link, func(_ string) error {
+		return rmErr
+	})
+	if !errors.Is(err, ErrTempCleanupFailed) {
+		t.Fatalf("expected ErrTempCleanupFailed, got: %v", err)
+	}
+
+	// Published auth.json must be valid and verifiable.
+	rec, loadErr := LoadCredential(dir)
+	if loadErr != nil {
+		t.Fatalf("LoadCredential after cleanup failure: %v", loadErr)
+	}
+	if !VerifyPassword(rec, pass) {
+		t.Fatal("expected published password to verify")
+	}
+
+	// Subsequent InitAuth must NOT overwrite the published credential.
+	if err := InitAuth(dir, []byte("attacker-overwrite-password-123"), params); !errors.Is(err, ErrCredentialExists) {
+		t.Fatalf("expected ErrCredentialExists on subsequent InitAuth, got: %v", err)
 	}
 }
 

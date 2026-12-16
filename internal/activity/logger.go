@@ -40,6 +40,12 @@ type Logger struct {
 	maxFileBytes int64
 	maxFiles     int
 	seq          uint64
+	unhealthy    bool
+	unhealthyErr error
+
+	// Test hooks for deterministic failure injection (default to real OS operations).
+	writeFn    func(f *os.File, p []byte) (int, error)
+	rollbackFn func(path string, size int64) error
 }
 
 // NewLogger creates an activity logger inside stateDir, validates maxFiles >= 2 (0 uses DefaultMaxFiles),
@@ -64,6 +70,8 @@ func NewLogger(stateDir string, maxFileBytes int64, maxFiles int) (*Logger, erro
 		path:         p,
 		maxFileBytes: maxFileBytes,
 		maxFiles:     maxFiles,
+		writeFn:      func(f *os.File, b []byte) (int, error) { return f.Write(b) },
+		rollbackFn:   truncateAndSync,
 	}
 	if err := l.repairActiveLog(); err != nil {
 		return nil, fmt.Errorf("repair active activity log: %w", err)
@@ -232,20 +240,46 @@ func maxSequenceInFile(path string) (uint64, error) {
 	return maxSeq, nil
 }
 
+func truncateAndSync(path string, size int64) error {
+	f, err := os.OpenFile(path, os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := f.Truncate(size); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
+
 // Log appends a single redacted event, rotating if the active file exceeds maxFileBytes,
 // and syncs the record (and parent directory on creation/rotation) to disk.
+// On a partial or failed write, it rolls back to the pre-append size; if rollback fails,
+// the logger is marked unhealthy and rejects subsequent appends until recovery.
 func (l *Logger) Log(eventName, outcome, detail string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if l.unhealthy {
+		return fmt.Errorf("activity logger unhealthy: %w", l.unhealthyErr)
+	}
+
 	info, statErr := os.Stat(l.path)
 	createdNew := os.IsNotExist(statErr)
+	var preSize int64
 	if statErr == nil {
 		if info.Size() >= l.maxFileBytes {
 			if err := l.rotateLocked(); err != nil {
 				return err
 			}
 			createdNew = true
+			preSize = 0
+		} else {
+			preSize = info.Size()
 		}
 	} else if !createdNew {
 		return statErr
@@ -263,19 +297,35 @@ func (l *Logger) Log(eventName, outcome, detail string) error {
 
 	line, err := json.Marshal(ev)
 	if err != nil {
+		l.seq--
 		return err
 	}
 	line = append(line, '\n')
 
 	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
+		l.seq--
 		return err
 	}
 
-	if _, err := f.Write(line); err != nil {
-		_ = f.Close()
-		return err
+	n, writeErr := l.writeFn(f, line)
+	if writeErr != nil || n != len(line) {
+		if writeErr == nil {
+			writeErr = io.ErrShortWrite
+		}
+		closeErr := f.Close()
+		if closeErr != nil {
+			writeErr = errors.Join(writeErr, closeErr)
+		}
+		if rbErr := l.rollbackFn(l.path, preSize); rbErr != nil {
+			l.unhealthy = true
+			l.unhealthyErr = errors.Join(writeErr, fmt.Errorf("rollback failed: %w", rbErr))
+			return l.unhealthyErr
+		}
+		l.seq--
+		return writeErr
 	}
+
 	if err := f.Sync(); err != nil {
 		_ = f.Close()
 		return err
